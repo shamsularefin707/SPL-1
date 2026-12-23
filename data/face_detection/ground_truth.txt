@@ -1,0 +1,64 @@
+# SPL-1 Prototype 2 - Face Detection Ground Truth (Dev Set)
+# Format:
+#   image_path           (relative to project root)
+#   x y w h [hard]      (one line per face; "hard" = challenging annotation)
+# Blank lines and lines starting with # are ignored.
+# Images with zero faces have no box lines between them.
+#
+# IMPORTANT: This file is the dev set. All threshold sweeps and parameter tuning
+# must use this file only. The held-out set is in heldout/ground_truth.txt and
+# must not be used to choose detector parameters.
+#
+# Total: 13 images, 21 ground-truth faces
+# Boxes corrected 2026-09-20 (vs. original 17-face hardcoded set):
+#   - distant_face: old (645,360,155,185) was nose/mouth; corrected to full face
+#   - group2: old 3 boxes wrong position + missing 4th person; corrected to 4 boxes
+#   - group3: old 3 boxes (top row only); corrected to 6 boxes (all two rows)
+#   - face4, face5: marked "hard" (three-quarter view+hat; chin cropped)
+
+data/face_detection/single_face/face1.bmp
+110 200 390 440
+
+data/face_detection/single_face/face2.bmp
+130 90 250 260
+
+data/face_detection/single_face/face3.bmp
+135 30 140 150
+
+data/face_detection/single_face/face4.bmp
+215 205 165 175 hard
+
+data/face_detection/single_face/face5.bmp
+150 140 220 240 hard
+
+data/face_detection/single_face/images.bmp
+130 75 225 245
+
+data/face_detection/different_sizes/close_face.bmp
+70 70 500 580
+
+data/face_detection/different_sizes/distant_face.bmp
+595 95 270 430
+
+data/face_detection/multiple_faces/group1.bmp
+90 160 170 190
+325 60 175 195
+505 160 175 195
+
+data/face_detection/multiple_faces/group2.bmp
+88 8 75 98
+278 133 70 92
+412 135 72 95
+518 28 68 98
+
+data/face_detection/multiple_faces/group3.bmp
+80 10 105 142
+331 23 96 123
+588 35 77 115
+83 262 75 115
+327 258 92 127
+562 265 100 120
+
+data/face_detection/no_face/no_face1.bmp
+
+data/face_detection/no_face/scenery.bmp

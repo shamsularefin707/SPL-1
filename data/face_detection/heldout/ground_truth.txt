@@ -1,0 +1,22 @@
+# SPL-1 FER - Face Detection Ground Truth (Held-Out Set)
+# Format: same as data/face_detection/ground_truth.txt
+#
+# Added Sept 2026. These four public-domain photographs were annotated BEFORE the v3
+# detector was run on them, and no detector parameter was changed after seeing the result.
+# They were never used for tuning. Do NOT use this file for parameter tuning.
+#
+#   astronaut.bmp     scikit-image sample "astronaut" (NASA portrait of Eileen Collins, public domain)
+#   camera.bmp        scikit-image sample "camera" (cameraman, grayscale; face in 3/4 profile -> hard)
+#   grace_hopper.bmp  matplotlib sample "grace_hopper" (US Navy portrait, public domain)
+#   chelsea_cat.bmp   scikit-image sample "chelsea" (a real cat: no HUMAN face -> 0 boxes)
+
+data/face_detection/heldout/astronaut.bmp
+170 55 78 112
+
+data/face_detection/heldout/camera.bmp
+175 95 80 110 hard
+
+data/face_detection/heldout/grace_hopper.bmp
+170 130 185 200
+
+data/face_detection/heldout/chelsea_cat.bmp
