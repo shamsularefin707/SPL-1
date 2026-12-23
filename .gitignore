@@ -1,8 +1,10 @@
 /build/
-/fer_image_demo
-/fer_image_tests
-/fer_image_demo.exe
-/fer_image_tests.exe
+/fer_*
 /sample_input.bmp
 /demo_*.bmp
 /temp_test_bmp/
+/output/
+/test_output/
+/data/expression_recognition/
+/data/face_detection/negatives/
+/data/face_detection/review/
