@@ -33,12 +33,12 @@ struct FaceDetectionConfig {
     double skinRatioThreshold{0.20};   ///< Soft skin-ratio penalty threshold (0.0 - 1.0)
     double skinHardRejectRatio{0.16};  ///< Hard reject if skin ratio is below this (color images only)
     double nestedContainmentThreshold{0.70}; ///< dropNested fraction (0.70 = drops box if >=70% inside larger box)
-    bool enableCenterNestedSuppression{true}; ///< Center-based nested suppression (Option 4a)
+    bool enableCenterNestedSuppression{true}; 
     double centerNestedAreaRatio{0.50};        ///< Maximum area ratio area(B)/area(A) to suppress B if B's center is in A
-    bool enableEyePairVerification{true};      ///< Eye-pair verification on upper candidate region (Option 4b)
+    bool enableEyePairVerification{true};      
     double eyeMinDepth{20.0};                  ///< Nominal valley depth for full eye score
     double eyePenaltyNoMin{0.60};              ///< Multiplier floor when candidate lacks plausible eye pair
-    bool enableMirrorSymmetry{true};           ///< Left/right mirror symmetry verification (Option 4c)
+    bool enableMirrorSymmetry{true};         
     double mirrorSymmetryThreshold{0.25};      ///< Minimum mirror ZNCC for unpenalized bilateral symmetry
     double mirrorSymmetryBasePenalty{0.92};    ///< Multiplier floor for asymmetric candidates
     double znccWeight{0.55};           ///< Weight of ZNCC correlation in the blended term of computeFaceSimilarity
@@ -57,7 +57,7 @@ struct FaceDetectionConfig {
     // Final face-fragment suppression (mouth / forehead / chin / neck responses of a found face).
     bool enableFragmentSuppression{true};
     double fragmentMaxAreaRatio{0.40};    ///< Fragment must be <= this fraction of the face's area
-                                          ///< (0.35 in v2; 0.40 chosen with the stress set, see docs)
+                                         
     double fragmentVerticalMargin{0.60};  ///< Zone extends this x face height above and below
 
     // In-plane rotation (head roll) tolerance: each default template is also scanned rotated by
@@ -76,7 +76,7 @@ struct FaceDetectionConfig {
                                           ///< FER faces: median d/D ~0.94, p95 ~1.75.
                                           ///< (Used only when the two-class verifier is unavailable.)
 
-    // ---------------- v3 additions (roll invariance, two-class verifier) ----------------
+   
 
     // Roll (in-plane head tilt) invariance by scanning ROTATED COPIES of the image.
     // Each copy is scanned with the upright pipeline (which already tolerates +/-10 degrees via
@@ -117,7 +117,7 @@ struct FaceDetectionConfig {
  *   -> skin filter -> face-space ramp (stage 2) -> cluster NMS -> nested / eye-pair /
  *   symmetry checks -> weak-cluster rescue -> face-fragment suppression.
  *
- * v3 orchestration (detectFaces):
+ 
  *   1. scale large photos to maxWorkingDimension;
  *   2. run the upright pipeline on the image and on copies rotated by rollAngles (+/-20);
  *   3. two-class eigenspace verification (FaceVerifier): upright boxes need
