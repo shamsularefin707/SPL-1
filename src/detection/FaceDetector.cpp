@@ -274,7 +274,7 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
   // Windows are scanned down to a slightly lower "weak" threshold so that the
   // weak-cluster rescue stage (Step 5b) can see faces whose peak score is just
   // under similarityThreshold. The strong path below only ever receives
-  // candidates that reach similarityThreshold, exactly as before.
+ 
   const double weakThreshold =
       config_.enableWeakClusterRescue
           ? std::max(0.0, config_.similarityThreshold - config_.weakCandidateMargin)
@@ -370,7 +370,7 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
         results, config_.centerNestedAreaRatio);
   }
 
-  // Step 5: Post-NMS Verification (Option 4b Eye-Pair & Option 4c Mirror
+  
   // Symmetry)
   if (config_.enableEyePairVerification || config_.enableMirrorSymmetry) {
     std::vector<DetectionResult> verified;
@@ -475,7 +475,7 @@ DetectionResult toWorking(const View &v, const BoundingBox &vb, double conf,
   d.rollDegrees = v.frame.degrees;
   d.faceWidth = static_cast<int>(std::lround(fw));
   d.faceHeight = static_cast<int>(std::lround(fh));
-  d.centerX = cx;   // v4: unclamped face centre (working-image pixels)
+  d.centerX = cx; 
   d.centerY = cy;
   return d;
 }
@@ -577,10 +577,7 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
     }
   }
 
-  // Step 3 (v3): two-class eigenspace verification, done in the view in which the face is
-  // upright. Accept / reject uses the LLR of the box that stage 1 produced. (Measured: taking
-  // the maximum LLR over a local search first lets background climb to face-like scores —
-  // detection-level AUC 0.89 before the search vs 0.71 after — so boxes are not re-centred.)
+  
   auto verify = [&](std::vector<ViewCandidate> &cands, double threshold) {
     std::vector<ViewCandidate> kept;
     for (auto &c : cands) {
