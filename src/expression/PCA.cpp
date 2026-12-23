@@ -55,8 +55,7 @@ std::vector<double> PCAModel::whiten(const std::vector<double>& projection) cons
 }
 
 double PCAModel::distanceFromFaceSpace(const std::vector<double>& rawVector) const {
-    // DFFS (Turk & Pentland 1991): phi = x - mu, phi_hat = sum_k omega_k u_k,
-    // DFFS = ||phi - phi_hat||. Reported per pixel (RMS) so it does not depend on image size.
+    // Reported per pixel (RMS) so it does not depend on image size.
     std::vector<double> phi = math::subtract(rawVector, meanVector);
     std::vector<double> recon = reconstructCentered(project(phi));
     double err = 0.0;
@@ -157,14 +156,13 @@ void PCA::solveEigenPowerIteration(
         K = static_cast<int>(N);
     }
 
-    Matrix A = S; // Deflated matrix working copy
+    Matrix A = S;
     outEigenvalues.clear();
     outEigenvectors.clear();
     outEigenvalues.reserve(K);
     outEigenvectors.reserve(K);
 
     for (int k = 0; k < K; ++k) {
-        // Initialize deterministic starting vector with non-zero energy
         std::vector<double> v(N);
         for (size_t i = 0; i < N; ++i) {
             v[i] = std::sin(static_cast<double>(i + 1) * 1.61803398875 + static_cast<double>(k + 1));
@@ -191,7 +189,7 @@ void PCA::solveEigenPowerIteration(
 
             std::vector<double> vNext = math::scale(w, 1.0 / normW);
 
-            // Re-orthogonalize against prior eigenvectors to prevent subspace leakage
+            // Re-orthogonalize against prior eigenvectors
             for (int prev = 0; prev < k; ++prev) {
                 double proj = math::dotProduct(vNext, outEigenvectors[prev]);
                 for (size_t i = 0; i < N; ++i) {
@@ -203,7 +201,6 @@ void PCA::solveEigenPowerIteration(
             // Rayleigh quotient: lambda = v^T * A * v
             double newLambda = math::dotProduct(vNext, math::matVecMul(A, vNext));
 
-            // Check convergence on eigenvector orientation
             double diffPos = math::normL2(math::subtract(vNext, v));
             double diffNeg = math::normL2(math::add(vNext, v));
             v = std::move(vNext);
@@ -215,7 +212,7 @@ void PCA::solveEigenPowerIteration(
             currentLambda = newLambda;
         }
 
-        // Final Rayleigh quotient using original matrix S to avoid deflation numerical drift
+        // Use original matrix S to avoid deflation numerical drift
         double finalLambda = math::dotProduct(v, math::matVecMul(S, v));
         if (finalLambda < 0.0) {
             finalLambda = 0.0;
@@ -253,7 +250,6 @@ void PCA::solveEigenJacobi(
     }
 
     for (int sweep = 0; sweep < maxSweeps; ++sweep) {
-        // Calculate sum of off-diagonal squares
         double offDiagSum = 0.0;
         for (size_t p = 0; p < N; ++p) {
             for (size_t q = p + 1; q < N; ++q) {
@@ -287,13 +283,11 @@ void PCA::solveEigenJacobi(
                 const double s = t * c;
                 const double theta = s / (1.0 + c);
 
-                // Update diagonal elements
                 A(p, p) = app - t * apq;
                 A(q, q) = aqq + t * apq;
                 A(p, q) = 0.0;
                 A(q, p) = 0.0;
 
-                // Update off-diagonal elements in rows/cols p and q
                 for (size_t r = 0; r < N; ++r) {
                     if (r != p && r != q) {
                         const double arp = A(r, p);
@@ -305,7 +299,6 @@ void PCA::solveEigenJacobi(
                     }
                 }
 
-                // Accumulate eigenvectors in V
                 for (size_t r = 0; r < N; ++r) {
                     const double vrp = V(r, p);
                     const double vrq = V(r, q);
@@ -316,7 +309,6 @@ void PCA::solveEigenJacobi(
         }
     }
 
-    // Extract eigenvalues from diagonal and eigenvectors from columns
     struct EigenPair {
         double val;
         std::vector<double> vec;
@@ -329,7 +321,6 @@ void PCA::solveEigenJacobi(
         pairs[i].vec = math::normalize(pairs[i].vec);
     }
 
-    // Sort descending by eigenvalue
     std::sort(pairs.begin(), pairs.end(), [](const EigenPair& a, const EigenPair& b) {
         return a.val > b.val;
     });
@@ -375,7 +366,7 @@ void PCA::solveEigenSubspaceIteration(
                 for (size_t n = 0; n < N; ++n) V[j][n] -= proj * V[i][n];
             }
             double nrm = math::normL2(V[j]);
-            if (nrm < 1e-300) {                       // degenerate: restart this direction
+            if (nrm < 1e-300) {
                 for (size_t n = 0; n < N; ++n) V[j][n] = std::cos(1.3 * (n + 1) * (j + 2));
                 for (size_t i = 0; i < j; ++i) {
                     const double proj = math::dotProduct(V[j], V[i]);
@@ -387,7 +378,6 @@ void PCA::solveEigenSubspaceIteration(
         }
     };
 
-    // Deterministic start (same style as the power-iteration start vectors).
     std::vector<std::vector<double>> Q(p, std::vector<double>(N));
     for (size_t j = 0; j < p; ++j)
         for (size_t n = 0; n < N; ++n)
@@ -397,8 +387,8 @@ void PCA::solveEigenSubspaceIteration(
     std::vector<double> qRow(p), zRow(p), prevTheta(p, 0.0), theta;
     std::vector<std::vector<double>> Z(p, std::vector<double>(N)), ritz;
     for (int iter = 0; iter < maxIterations; ++iter) {
-        // Z = S Q : for every row r of S, zRow = sum_i S(r, i) * Q(i, :)
-        std::vector<double> Qt(N * p);                     // Q as N x p, row-major
+        // Z = S Q
+        std::vector<double> Qt(N * p);
         for (size_t j = 0; j < p; ++j)
             for (size_t n = 0; n < N; ++n) Qt[n * p + j] = Q[j][n];
         for (size_t r = 0; r < N; ++r) {
@@ -420,10 +410,10 @@ void PCA::solveEigenSubspaceIteration(
                 H(a, b) = h;
                 H(b, a) = h;
             }
-        std::vector<std::vector<double>> W;              // rows = eigenvectors of H, sorted desc
+        std::vector<std::vector<double>> W;
         solveEigenJacobi(H, theta, W);
 
-        // Ritz vectors Y = Q W (current best eigenvectors) and next block Z W = S Y.
+        // Ritz vectors Y = Q W
         ritz.assign(p, std::vector<double>(N, 0.0));
         std::vector<std::vector<double>> next(p, std::vector<double>(N, 0.0));
         for (size_t k = 0; k < p; ++k)
@@ -436,7 +426,6 @@ void PCA::solveEigenSubspaceIteration(
                 }
             }
 
-        // Converged when every wanted Ritz value has stopped moving.
         double maxChange = 0.0;
         for (int k = 0; k < K; ++k) {
             const double scale = std::max(std::abs(theta[k]), 1e-300);
@@ -478,10 +467,8 @@ PCAModel PCA::fit(
     model.numComponents = numComponents;
     model.numTrainingSamples = static_cast<int>(M);
 
-    // Step 1: Compute Mean Face Vector Psi
     model.meanVector = calculateMean(trainingVectors);
 
-    // Determine computational formulation
     PCAMethod method = forceMethod;
     if (M < D) {
         method = PCAMethod::SAMPLE_SPACE_GRAM;
@@ -490,8 +477,7 @@ PCAModel PCA::fit(
     }
     model.methodUsed = method;
 
-    // Step 2 (Gram path only): Center Training Samples: Phi_i = Gamma_i - Psi.
-    // The covariance path centres a small block at a time instead (saves M x D doubles).
+    // The covariance path centres a small block at a time (saves M x D doubles).
     std::vector<std::vector<double>> centered;
     if (method == PCAMethod::SAMPLE_SPACE_GRAM) {
         centered = centerData(trainingVectors, model.meanVector);
@@ -499,13 +485,6 @@ PCAModel PCA::fit(
 
     if (method == PCAMethod::FEATURE_SPACE_COVARIANCE) {
         // C = (1/M) * sum(Phi_i * Phi_i^T), size D x D  (upper triangle, then mirrored)
-        //
-        // v4: BLOCKED accumulation. The naive loop adds one outer product at a time, so the
-        // whole D x D matrix (42 MB for 48x48 faces) streams through memory once PER IMAGE.
-        // Here a block of B centred images is kept hot in cache and every row of C is updated
-        // with all B images before moving on: identical arithmetic, about B times less memory
-        // traffic. (Together with subspace iteration, v4 training on 41k mirrored FER images
-        // takes ~55 s on a 2-core laptop CPU, versus ~150 s before.)
         Matrix C(D, D, 0.0);
         const double invM = 1.0 / static_cast<double>(M);
         const size_t B = 48;
@@ -526,14 +505,13 @@ PCAModel PCA::fit(
                     const double* phi = block.data() + i * D;
                     const double pr = phi[r];
                     if (pr == 0.0) continue;
-                    for (size_t c = r; c < D; ++c) { // exploit symmetry
+                    for (size_t c = r; c < D; ++c) {
                         Crow[c] += pr * phi[c];
                     }
                 }
             }
         }
 
-        // Scale by 1/M and mirror lower triangle
         double trace = 0.0;
         for (size_t r = 0; r < D; ++r) {
             trace += C(r, r) * invM;
@@ -544,8 +522,6 @@ PCAModel PCA::fit(
         }
         model.totalVariance = trace;
 
-        // Solve top K eigenpairs (v4: subspace iteration; power iteration is kept in the
-        // library and in the tests for teaching, see solveEigenSubspaceIteration).
         solveEigenSubspaceIteration(C, numComponents, model.eigenvalues, model.eigenfaces);
 
     } else {
@@ -570,7 +546,6 @@ PCAModel PCA::fit(
         std::vector<std::vector<double>> vEigenvectors;
         solveEigenSubspaceIteration(L, numComponents, muValues, vEigenvectors);
 
-        // Convert eigenvectors of L (v_l) into eigenfaces of C (u_l):
         // u_l = sum_{k=1}^M v_lk * Phi_k, then normalized to unit length
         model.eigenvalues.resize(numComponents);
         model.eigenfaces.resize(numComponents, std::vector<double>(D, 0.0));
@@ -593,7 +568,6 @@ PCAModel PCA::fit(
         }
     }
 
-    // Calculate explained variance ratios
     model.explainedVarianceRatio.resize(numComponents, 0.0);
     if (model.totalVariance > 1e-12) {
         for (int k = 0; k < numComponents; ++k) {

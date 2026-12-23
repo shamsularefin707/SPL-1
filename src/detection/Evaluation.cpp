@@ -15,10 +15,6 @@ namespace fs = std::filesystem;
 
 namespace fer {
 
-// ---------------------------------------------------------------------------
-// EvaluationMetrics::summary
-// ---------------------------------------------------------------------------
-
 std::string EvaluationMetrics::summary() const {
     std::ostringstream oss;
     oss << std::fixed << std::setprecision(4);
@@ -45,10 +41,6 @@ std::string EvaluationMetrics::summary() const {
     oss << "Avg Runtime / Image:    " << std::setprecision(1) << avgRuntimePerImageMs << " ms\n";
     return oss.str();
 }
-
-// ---------------------------------------------------------------------------
-// DetectionEvaluator::loadGroundTruth
-// ---------------------------------------------------------------------------
 
 std::vector<GroundTruthAnnotation> DetectionEvaluator::loadGroundTruth(const std::string& path) {
     std::vector<GroundTruthAnnotation> result;
@@ -77,12 +69,10 @@ std::vector<GroundTruthAnnotation> DetectionEvaluator::loadGroundTruth(const std
             line.pop_back();
         }
 
-        // Skip blank lines and comments
         if (line.empty() || line[0] == '#') {
             continue;
         }
 
-        // Determine if line is an image path or a box line.
         // A box line starts with a digit.
         if (!line.empty() && (std::isdigit(static_cast<unsigned char>(line[0])))) {
             // Parse: x y w h [hard]
@@ -104,7 +94,6 @@ std::vector<GroundTruthAnnotation> DetectionEvaluator::loadGroundTruth(const std
             current.boxes.emplace_back(x, y, w, h, 1.0);
             current.isHard.push_back(hard);
         } else {
-            // New image path — flush previous
             flushCurrent();
             current.imagePath = line;
             havePath = true;
@@ -115,14 +104,7 @@ std::vector<GroundTruthAnnotation> DetectionEvaluator::loadGroundTruth(const std
     return result;
 }
 
-// ---------------------------------------------------------------------------
-// DetectionEvaluator::getHardcodedDataset (fallback, original 17-face set)
-// ---------------------------------------------------------------------------
-
 std::vector<GroundTruthAnnotation> DetectionEvaluator::getHardcodedDataset() {
-    // Original hardcoded boxes kept verbatim as a fallback.
-    // These are the pre-correction boxes (17 faces).
-    // Prefer loading from ground_truth.txt whenever possible.
     auto mk = [](int x, int y, int w, int h) { return BoundingBox(x, y, w, h, 1.0); };
 
     std::vector<GroundTruthAnnotation> ds;
@@ -154,10 +136,6 @@ std::vector<GroundTruthAnnotation> DetectionEvaluator::getHardcodedDataset() {
     return ds;
 }
 
-// ---------------------------------------------------------------------------
-// DetectionEvaluator::getStandardTestDataset
-// ---------------------------------------------------------------------------
-
 static std::string resolveExistingPath(const std::string& path) {
     if (fs::exists(path)) {
         return path;
@@ -169,7 +147,6 @@ static std::string resolveExistingPath(const std::string& path) {
 }
 
 std::vector<GroundTruthAnnotation> DetectionEvaluator::getStandardTestDataset() {
-    // Prefer file-based ground truth (corrected boxes, 21 faces).
     std::string gtPath = resolveExistingPath(kDevGroundTruthPath);
     if (!gtPath.empty()) {
         return loadGroundTruth(gtPath);
@@ -186,10 +163,6 @@ std::vector<GroundTruthAnnotation> DetectionEvaluator::getHeldOutTestDataset() {
     }
     return loadGroundTruth(gtPath);
 }
-
-// ---------------------------------------------------------------------------
-// DetectionEvaluator::evaluate
-// ---------------------------------------------------------------------------
 
 EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
                                                const std::vector<GroundTruthAnnotation>& dataset,
@@ -238,7 +211,6 @@ EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
             continue;
         }
 
-        // In-memory conversion to grayscale for gray-mode evaluation (no disk files written)
         if (forceGrayscale && img.channels() > 1) {
             img = toGrayscale(img);
         }
@@ -246,7 +218,6 @@ EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
         std::vector<DetectionResult> detections = detector.detectFaces(img);
         metrics.totalDetections += static_cast<int>(detections.size());
 
-        // Sort detections descending by confidence with deterministic tie-breaking
         auto sortedDets = detections;
         std::sort(sortedDets.begin(), sortedDets.end(), [](const DetectionResult& a, const DetectionResult& b) {
             if (std::abs(a.confidence - b.confidence) > 1e-7) {
@@ -258,7 +229,6 @@ EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
             return a.box.height < b.box.height;
         });
 
-        // Match detections against ground truth (1-to-1 matching, greedy by confidence)
         std::vector<bool> gtMatched(used.boxes.size(), false);
         std::vector<bool> gtMatchedAt050(used.boxes.size(), false);
 
@@ -280,7 +250,6 @@ EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
                 metrics.truePositives++;
                 totalIoUSum += bestIoU;
                 matchedCount++;
-                // Also check strict localization (IoU >= 0.5)
                 if (bestIoU >= 0.5 && !gtMatchedAt050[bestGtIdx]) {
                     gtMatchedAt050[bestGtIdx] = true;
                     truePositivesAt050++;
@@ -290,7 +259,6 @@ EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
             }
         }
 
-        // Unmatched GT boxes are false negatives
         for (bool matched : gtMatched) {
             if (!matched) {
                 metrics.falseNegatives++;
@@ -333,10 +301,6 @@ EvaluationMetrics DetectionEvaluator::evaluate(FaceDetector& detector,
     return metrics;
 }
 
-// ---------------------------------------------------------------------------
-// DetectionEvaluator::writeOverlayImages
-// ---------------------------------------------------------------------------
-
 void DetectionEvaluator::writeOverlayImages(FaceDetector& detector,
                                              const std::vector<GroundTruthAnnotation>& dataset,
                                              const std::string& outputDir) {
@@ -356,7 +320,6 @@ void DetectionEvaluator::writeOverlayImages(FaceDetector& detector,
             continue;
         }
 
-        // Run detector
         auto detections = detector.detectFaces(img);
         std::vector<BoundingBox> detBoxes;
         detBoxes.reserve(detections.size());
@@ -364,12 +327,9 @@ void DetectionEvaluator::writeOverlayImages(FaceDetector& detector,
             detBoxes.push_back(d.box);
         }
 
-        // Layer 1: draw GT boxes in red (thickness 3)
         Image annotated = drawBoundingBoxes(img, item.boxes, 220, 30, 30, 3);
-        // Layer 2: draw detection boxes in green (thickness 2)
         annotated = drawBoundingBoxes(annotated, detBoxes, 30, 220, 30, 2);
 
-        // Output filename
         fs::path stem = fs::path(item.imagePath).stem();
         fs::path outFile = fs::path(outputDir) / (stem.string() + "_eval.bmp");
         try {
@@ -380,18 +340,13 @@ void DetectionEvaluator::writeOverlayImages(FaceDetector& detector,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Ablation runners
-// ---------------------------------------------------------------------------
-
 std::map<double, EvaluationMetrics> DetectionEvaluator::sweepThresholds(
     const FaceDetectionConfig& baseConfig,
     const std::vector<GroundTruthAnnotation>& dataset,
     const std::vector<double>& thresholds,
     double iouThreshold) {
 
-    // NOTE: sweepThresholds must only be called with the dev set.
-    // Do not pass the held-out set here.
+    // Dev set only.
     std::map<double, EvaluationMetrics> results;
     for (double thresh : thresholds) {
         FaceDetectionConfig cfg = baseConfig;
@@ -439,7 +394,6 @@ std::map<std::string, EvaluationMetrics> DetectionEvaluator::runPyramidStrideAbl
     double iouThreshold) {
 
     std::map<std::string, EvaluationMetrics> results;
-    // Stride is held at 4. Stride 2 is not adopted (little recall, many FPs).
     std::vector<double> scaleFactors = {0.85, 0.92};
     std::vector<int> strides = {4};
 

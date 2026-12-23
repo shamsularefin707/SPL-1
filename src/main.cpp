@@ -6,11 +6,6 @@
 #include <vector>
 #include <algorithm>
 
-/**
- * @brief Creates a synthetic face-like RGB test image with distinct features and gradients.
- *
- * Used for autonomous demonstration when no external BMP image is provided.
- */
 fer::Image createSyntheticFacePattern(int width = 200, int height = 240) {
     fer::Image img(width, height, 3);
 
@@ -20,7 +15,6 @@ fer::Image createSyntheticFacePattern(int width = 200, int height = 240) {
 
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            // Background: smooth diagonal pastel gradient
             uint8_t bgR = static_cast<uint8_t>(40 + (x * 40) / width);
             uint8_t bgG = static_cast<uint8_t>(50 + (y * 50) / height);
             uint8_t bgB = static_cast<uint8_t>(80 + ((x + y) * 40) / (width + height));
@@ -29,11 +23,9 @@ fer::Image createSyntheticFacePattern(int width = 200, int height = 240) {
             img.setPixelFast(x, y, 1, bgG);
             img.setPixelFast(x, y, 2, bgB);
 
-            // Face ellipse
             double dx = (x - cx) / static_cast<double>(radius * 0.85);
             double dy = (y - cy) / static_cast<double>(radius);
             if (dx * dx + dy * dy <= 1.0) {
-                // Skin-like tone with radial shading
                 double dist = std::sqrt(dx * dx + dy * dy);
                 uint8_t skinR = static_cast<uint8_t>(std::clamp(210 - dist * 40.0, 0.0, 255.0));
                 uint8_t skinG = static_cast<uint8_t>(std::clamp(170 - dist * 40.0, 0.0, 255.0));
@@ -43,7 +35,6 @@ fer::Image createSyntheticFacePattern(int width = 200, int height = 240) {
                 img.setPixelFast(x, y, 1, skinG);
                 img.setPixelFast(x, y, 2, skinB);
 
-                // Left Eye
                 int eyeY = cy - radius / 3;
                 int leftEyeX = cx - radius / 3;
                 int rightEyeX = cx + radius / 3;
@@ -57,7 +48,6 @@ fer::Image createSyntheticFacePattern(int width = 200, int height = 240) {
                     img.setPixelFast(x, y, 2, 45);
                 }
 
-                // Right Eye
                 int dRightEyeX = x - rightEyeX;
                 int dRightEyeY = y - eyeY;
                 if (dRightEyeX * dRightEyeX + dRightEyeY * dRightEyeY <= eyeRadius * eyeRadius) {
@@ -66,7 +56,6 @@ fer::Image createSyntheticFacePattern(int width = 200, int height = 240) {
                     img.setPixelFast(x, y, 2, 45);
                 }
 
-                // Mouth (Smiling curve)
                 int mouthY = cy + radius / 2;
                 if (y >= mouthY - 3 && y <= mouthY + 5 && std::abs(x - cx) <= radius / 3) {
                     double offset = std::abs(x - cx) / static_cast<double>(radius / 3);
@@ -102,14 +91,12 @@ int main(int argc, char* argv[]) {
     }
 
     try {
-        // 1. Load BMP
         fer::Image input = fer::ImageLoader::loadBMP(inputPath);
         std::cout << "  -> Loaded successfully!\n";
         std::cout << "     Dimensions: " << input.width() << " x " << input.height() << "\n";
         std::cout << "     Channels:   " << input.channels() << "\n";
         std::cout << "     Total Bytes:" << input.totalBytes() << " bytes\n\n";
 
-        // 2. Grayscale Conversion
         std::cout << "[Step 2] Converting to Grayscale using formula: Gray = (R + G + B) / 3\n";
         fer::Image gray = fer::toGrayscale(input);
         std::cout << "     Output Dimensions: " << gray.width() << " x " << gray.height() << "\n";
@@ -117,7 +104,6 @@ int main(int argc, char* argv[]) {
         fer::ImageLoader::saveBMP("demo_1_grayscale.bmp", gray);
         std::cout << "  -> Saved intermediate: demo_1_grayscale.bmp\n\n";
 
-        // 3. Image Resizing
         std::cout << "[Step 3] Resizing to research target 132 x 132 using Bilinear Interpolation\n";
         fer::Image resized = fer::resize(gray, fer::FER_TARGET_WIDTH, fer::FER_TARGET_HEIGHT,
                                          fer::InterpolationMethod::BILINEAR);
@@ -126,14 +112,12 @@ int main(int argc, char* argv[]) {
         fer::ImageLoader::saveBMP("demo_2_resized_132x132.bmp", resized);
         std::cout << "  -> Saved intermediate: demo_2_resized_132x132.bmp\n\n";
 
-        // 4. Contrast Stretching
         std::cout << "[Step 4] Applying Contrast Stretching (Auto Min-Max dynamic expansion)\n";
         fer::Image contrasted = fer::autoContrastStretch(resized);
         std::cout << "     Processed " << contrasted.totalPixels() << " pixels across full [0, 255] spectrum\n";
         fer::ImageLoader::saveBMP("demo_3_contrast_stretched.bmp", contrasted);
         std::cout << "  -> Saved intermediate: demo_3_contrast_stretched.bmp\n\n";
 
-        // 5. Histogram Calculation & Histogram Equalization
         std::cout << "[Step 5] Calculating Histogram and performing Histogram Equalization\n";
         std::vector<uint32_t> histBefore = fer::calculateHistogram(contrasted);
         uint32_t sumHist = 0;
@@ -147,7 +131,6 @@ int main(int argc, char* argv[]) {
         fer::ImageLoader::saveBMP("demo_4_histogram_equalized.bmp", equalized);
         std::cout << "  -> Saved intermediate: demo_4_histogram_equalized.bmp\n\n";
 
-        // 6. Complete End-to-End FER Preprocessing Pipeline
         std::cout << "[Step 6] Running complete preprocessForFER() pipeline\n";
         fer::Image finalFER = fer::preprocessForFER(input, 0, 255, true);
         fer::ImageLoader::saveBMP("demo_5_pipeline_result.bmp", finalFER);

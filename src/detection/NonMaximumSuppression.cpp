@@ -10,7 +10,6 @@ std::vector<BoundingBox> NonMaximumSuppression::suppress(std::vector<BoundingBox
         return {};
     }
 
-    // Sort descending by confidence score
     std::sort(candidates.begin(), candidates.end(), [](const BoundingBox& a, const BoundingBox& b) {
         return a.confidence > b.confidence;
     });
@@ -43,7 +42,6 @@ std::vector<DetectionResult> NonMaximumSuppression::suppress(std::vector<Detecti
         return {};
     }
 
-    // Sort descending by confidence score
     std::sort(candidates.begin(), candidates.end(), [](const DetectionResult& a, const DetectionResult& b) {
         return a.confidence > b.confidence;
     });
@@ -81,12 +79,10 @@ std::vector<DetectionResult> NonMaximumSuppression::clusterSuppress(std::vector<
         return suppress(std::move(candidates), iouThreshold);
     }
 
-    // Sort descending by confidence score
     std::sort(candidates.begin(), candidates.end(), [](const DetectionResult& a, const DetectionResult& b) {
         return a.confidence > b.confidence;
     });
 
-    // Form connected overlap clusters
     std::vector<std::vector<DetectionResult>> clusters;
     for (const auto& cand : candidates) {
         bool added = false;
@@ -112,7 +108,7 @@ std::vector<DetectionResult> NonMaximumSuppression::clusterSuppress(std::vector<
     std::vector<DetectionResult> results;
     for (const auto& cluster : clusters) {
         if (static_cast<int>(cluster.size()) < minNeighbors) {
-            continue; // Filter isolated false-positive spikes
+            continue;
         }
 
         double totalWeight = 0.0;
@@ -148,7 +144,6 @@ std::vector<DetectionResult> NonMaximumSuppression::clusterSuppress(std::vector<
         results.emplace_back(fusedBox, maxConf, bestLevel, bestScale);
     }
 
-    // Final clean-up pass to eliminate overlapping merged clusters
     return suppress(std::move(results), 0.35);
 }
 
@@ -203,7 +198,6 @@ std::vector<DetectionResult> NonMaximumSuppression::dropCenterNested(std::vector
         return detections;
     }
 
-    // Sort by area descending so parent boxes are evaluated first
     std::sort(detections.begin(), detections.end(),
               [](const DetectionResult& a, const DetectionResult& b) {
                   int aa = a.box.area();
@@ -254,7 +248,6 @@ std::vector<DetectionResult> NonMaximumSuppression::dropFaceFragments(
     if (detections.size() < 2 || maxAreaRatio <= 0.0) {
         return detections;
     }
-    // Largest first, so every candidate is compared against all boxes that could own it.
     std::stable_sort(detections.begin(), detections.end(),
                      [](const DetectionResult& a, const DetectionResult& b) {
                          return a.box.area() > b.box.area();

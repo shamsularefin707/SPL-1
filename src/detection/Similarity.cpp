@@ -22,7 +22,6 @@ double Similarity::computeZNCC(const Image& a, const Image& b) {
     const uint8_t* pA = a.data();
     const uint8_t* pB = b.data();
 
-    // 1. Means
     double sumA = 0.0;
     double sumB = 0.0;
     for (size_t i = 0; i < n; ++i) {
@@ -32,7 +31,6 @@ double Similarity::computeZNCC(const Image& a, const Image& b) {
     double meanA = sumA / n;
     double meanB = sumB / n;
 
-    // 2. Variances and Covariance
     double varA = 0.0;
     double varB = 0.0;
     double cov = 0.0;
@@ -45,7 +43,6 @@ double Similarity::computeZNCC(const Image& a, const Image& b) {
         cov += da * db;
     }
 
-    // Zero-variance handling
     if (varA < 1e-6 || varB < 1e-6) {
         return 0.0;
     }
@@ -119,14 +116,8 @@ double Similarity::computeZNCCFast(const Image& image, int windowX, int windowY,
         return 0.0;
     }
 
-    // SINGLE-PASS weighted ZNCC.
-    //   normVals[i] = w_i (t_i - mu_t) / sigma_t, so  sum_i normVals[i] = 0  exactly.
-    //   Hence the correlation numerator  sum_i (p_i - mu_p) normVals[i]  equals
-    //   sum_i p_i normVals[i]  (the window-mean term vanishes), and the weighted window
-    //   variance is  sum w p^2 - (sum w p)^2 / sum w.  All three sums are accumulated in one
-    //   pass over the window with direct row pointers. This is algebraically identical to
-    //   the former two-pass version (differences are floating-point rounding only) and is
-    //   what pays for the rotated-template bank (see FaceTemplate::rotated).
+    // normVals[i] = w_i (t_i - mu_t) / sigma_t, so sum_i normVals[i] = 0
+    // variance = sum w p^2 - (sum w p)^2 / sum w
     const int stride = imgW * image.channels();
     const int ch = image.channels();
     const uint8_t* base = image.data() + (static_cast<size_t>(windowY) * imgW + windowX) * ch;
@@ -151,7 +142,6 @@ double Similarity::computeZNCCFast(const Image& image, int windowX, int windowY,
 
     const double winVariance = sumW2 - (sumW * sumW) / weightSum;
 
-    // Guard against uniform/zero-variance regions
     if (winVariance < 1e-5) {
         return 0.0;
     }
@@ -159,8 +149,6 @@ double Similarity::computeZNCCFast(const Image& image, int windowX, int windowY,
     double zncc = dot / std::sqrt(winVariance);
     return std::clamp(zncc, -1.0, 1.0);
 }
-
-// --- IntegralImage implementation ---
 
 IntegralImage::IntegralImage(const Image& img) {
     if (!img.isValid() || img.channels() != 1) {
@@ -244,8 +232,6 @@ double IntegralImage::getRectVariance(int x1, int y1, int x2, int y2) const noex
     return std::max(0.0, var);
 }
 
-// --- Similarity implementation ---
-
 double Similarity::computeFacialStructureScore(const Image& image,
                                                int windowX, int windowY,
                                                int windowW, int windowH,
@@ -295,7 +281,6 @@ double Similarity::computeFacialStructureScore(const Image& image,
     double leftBorder  = getRegionMean(0.00, 0.20, 0.12, 0.70);
     double rightBorder = getRegionMean(0.88, 0.20, 1.00, 0.70);
 
-    // Compute local patch standard deviation for contrast-normalized invariant comparison
     double localStdDev;
     if (ii != nullptr && ii->isValid()) {
         localStdDev = std::sqrt(ii->getRectVariance(windowX, windowY, windowX + windowW, windowY + windowH));
@@ -321,7 +306,6 @@ double Similarity::computeFacialStructureScore(const Image& image,
     }
     double sigma = std::max(6.0, localStdDev);
 
-    // Soft relational functions normalized by patch standard deviation
     auto softGreater = [sigma](double a, double b, double margin) noexcept -> double {
         double diff = (a - b) / sigma;
         double target = margin / sigma;
@@ -334,25 +318,25 @@ double Similarity::computeFacialStructureScore(const Image& image,
         return std::clamp(1.0 - (diff / maxDiffSigma), 0.0, 1.0);
     };
 
-    // Sinha universal anthropometric luminance constraints:
-    // 1-2. Eyes are darker than forehead
+    // Sinha luminance constraints
+    // Eyes are darker than forehead
     double s1 = softGreater(forehead, leftEye, 1.0);
     double s2 = softGreater(forehead, rightEye, 1.0);
-    // 3-4. Eyes are darker than cheeks
+    // Eyes are darker than cheeks
     double s3 = softGreater(leftCheek, leftEye, 0.5);
     double s4 = softGreater(rightCheek, rightEye, 0.5);
-    // 5-6. Nose bridge is brighter than eyes
+    // Nose bridge is brighter than eyes
     double s5 = softGreater(noseBridge, leftEye, 1.0);
     double s6 = softGreater(noseBridge, rightEye, 1.0);
-    // 7-8. Cheeks are brighter than mouth slit
+    // Cheeks are brighter than mouth slit
     double s7 = softGreater(leftCheek, mouth, 0.5);
     double s8 = softGreater(rightCheek, mouth, 0.5);
-    // 9. Chin is brighter or comparable to mouth slit
+    // Chin is brighter or comparable to mouth slit
     double s9 = softGreater(chin, mouth, -0.5);
-    // 10-11. Bilateral horizontal symmetry
+    // Horizontal symmetry
     double s10 = softSymmetry(leftEye, rightEye, 1.8);
     double s11 = softSymmetry(leftCheek, rightCheek, 1.8);
-    // 12. Face oval prominence: central face (cheeks) vs lateral boundaries (hair/background)
+    // Central face (cheeks) vs hair/background
     double faceCenter = 0.5 * (leftCheek + rightCheek);
     double faceBorders = 0.5 * (leftBorder + rightBorder);
     double s12 = softGreater(faceCenter, faceBorders, -1.0);
@@ -385,12 +369,10 @@ double Similarity::computeFaceSimilarity(const Image& image,
                                                   tmpl.width(), tmpl.height(), ii);
     }
 
-    // Pure ZNCC ablation mode
     if (structWeight <= 0.0) {
         return std::clamp(zncc, 0.0, 1.0);
     }
 
-    // Pure Structural score ablation mode
     if (znccWeight <= 0.0) {
         return std::clamp(structScore, 0.0, 1.0);
     }
@@ -399,12 +381,8 @@ double Similarity::computeFaceSimilarity(const Image& image,
         return 0.0;
     }
 
-    // Combined Mode (numerics preserved on purpose):
     //   confidence = 0.55 * (zncc * (0.35 + 0.65 * structScore))
     //              + 0.45 * (znccWeight * zncc + structWeight * structScore) / (znccWeight + structWeight)
-    // Structure therefore appears twice: as a multiplier on ZNCC and inside the blended term.
-    // znccWeight/structureWeight only affect the blended term. Do not change this formula
-    // without a separate ablation; this refactor keeps identical results.
     double structFactor = 0.35 + 0.65 * structScore;
     double modulatedZNCC = zncc * structFactor;
 
@@ -413,11 +391,8 @@ double Similarity::computeFaceSimilarity(const Image& image,
         ? (znccWeight * zncc + structWeight * structScore) / totalWeight
         : 0.0;
 
-    // NOTE: formerly hardcoded 0.55/0.45 — now wired to znccWeight and structWeight.
-    // At default weights (0.55 / 0.45), this produces identical numeric results.
     double confidence = znccWeight * modulatedZNCC + structWeight * blended;
     return std::clamp(confidence, 0.0, 1.0);
 }
-
 
 } // namespace fer

@@ -10,24 +10,24 @@ namespace fer {
 #pragma pack(push, 1)
 struct BMPFileHeader {
     uint16_t bfType{0x4D42};      // 'BM' in little-endian
-    uint32_t bfSize{0};           // Size of the file in bytes
+    uint32_t bfSize{0};
     uint16_t bfReserved1{0};
     uint16_t bfReserved2{0};
-    uint32_t bfOffBits{54};       // Offset to start of pixel data
+    uint32_t bfOffBits{54};
 };
 
 struct BMPInfoHeader {
-    uint32_t biSize{40};          // Header size (40 bytes for BITMAPINFOHEADER)
-    int32_t  biWidth{0};          // Width in pixels
+    uint32_t biSize{40};
+    int32_t  biWidth{0};
     int32_t  biHeight{0};         // Height in pixels (positive: bottom-up; negative: top-down)
-    uint16_t biPlanes{1};         // Number of color planes (must be 1)
-    uint16_t biBitCount{24};      // Bits per pixel (e.g. 8, 24, 32)
+    uint16_t biPlanes{1};
+    uint16_t biBitCount{24};
     uint32_t biCompression{0};   // 0 = BI_RGB (uncompressed)
-    uint32_t biSizeImage{0};      // Image size in bytes
+    uint32_t biSizeImage{0};
     int32_t  biXPelsPerMeter{2835}; // ~72 DPI
     int32_t  biYPelsPerMeter{2835}; // ~72 DPI
-    uint32_t biClrUsed{0};        // Number of colors in palette
-    uint32_t biClrImportant{0};   // 0 means all colors are important
+    uint32_t biClrUsed{0};
+    uint32_t biClrImportant{0};
 };
 
 struct RGBQuad {
@@ -56,15 +56,12 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
         throw std::runtime_error("ImageLoader: Unable to open file: " + filepath);
     }
 
-    // Read and validate file header
     BMPFileHeader fileHeader;
     if (!file.read(reinterpret_cast<char*>(&fileHeader), sizeof(BMPFileHeader))) {
         throw std::runtime_error("ImageLoader: Failed to read BMP file header from: " + filepath);
     }
 
-    // Check magic bytes
     if (fileHeader.bfType != 0x4D42) {
-        // Inspect magic bytes for helpful error diagnostics
         uint8_t b0 = static_cast<uint8_t>(fileHeader.bfType & 0xFF);
         uint8_t b1 = static_cast<uint8_t>((fileHeader.bfType >> 8) & 0xFF);
 
@@ -80,13 +77,11 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
         }
     }
 
-    // Read DIB header
     BMPInfoHeader infoHeader;
     if (!file.read(reinterpret_cast<char*>(&infoHeader), sizeof(BMPInfoHeader))) {
         throw std::runtime_error("ImageLoader: Failed to read DIB info header from: " + filepath);
     }
 
-    // Check header size (must be at least 40 bytes for BITMAPINFOHEADER)
     if (infoHeader.biSize < 40) {
         throw std::runtime_error("ImageLoader: Unsupported DIB header size (" +
                                  std::to_string(infoHeader.biSize) + " bytes). Must be >= 40 bytes.");
@@ -103,13 +98,11 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
                                  std::to_string(infoHeader.biCompression) + "). Only uncompressed BI_RGB/BI_BITFIELDS are supported.");
     }
 
-    // Check planes
     if (infoHeader.biPlanes != 1) {
         throw std::runtime_error("ImageLoader: Unsupported number of planes (" +
                                  std::to_string(infoHeader.biPlanes) + "). Expected 1.");
     }
 
-    // Extract width and height
     int width = infoHeader.biWidth;
     int rawHeight = infoHeader.biHeight;
     if (width <= 0) {
@@ -129,7 +122,6 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
                                  " bpp). Only 8, 24, and 32 bpp BMPs are supported.");
     }
 
-    // If 8-bit, read color palette
     std::vector<RGBQuad> palette;
     bool isGrayscalePalette = true;
     if (bpp == 8) {
@@ -142,7 +134,6 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
             throw std::runtime_error("ImageLoader: Failed to read color palette for 8-bit BMP.");
         }
 
-        // Check if palette is grayscale (R == G == B)
         for (uint32_t i = 0; i < numColors; ++i) {
             if (palette[i].rgbRed != palette[i].rgbGreen || palette[i].rgbRed != palette[i].rgbBlue) {
                 isGrayscalePalette = false;
@@ -151,25 +142,21 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
         }
     }
 
-    // Seek to pixel data offset
     file.seekg(fileHeader.bfOffBits, std::ios::beg);
     if (!file.good()) {
         throw std::runtime_error("ImageLoader: Failed to seek to pixel data offset (" +
                                  std::to_string(fileHeader.bfOffBits) + ").");
     }
 
-    // Calculate row stride with 4-byte padding:
     // In BMP, each scanline row must be padded to a multiple of 4 bytes (32 bits).
     size_t rowStride = ((static_cast<size_t>(width) * bpp + 31) / 32) * 4;
 
     std::vector<uint8_t> rowBuffer(rowStride);
 
     if (bpp == 8 && isGrayscalePalette) {
-        // Output 1-channel grayscale Image
         Image result(width, height, 1);
 
         for (int row = 0; row < height; ++row) {
-            // Determine destination Y coordinate in image
             int targetY = bottomUp ? (height - 1 - row) : row;
 
             if (!file.read(reinterpret_cast<char*>(rowBuffer.data()), rowStride)) {
@@ -231,7 +218,7 @@ Image ImageLoader::loadBMP(const std::string& filepath) {
             }
         }
         return result;
-    } else { // bpp == 32
+    } else {
         // 32-bit RGBA (stored as BGRA in BMP)
         Image result(width, height, 4);
 
@@ -278,14 +265,13 @@ void ImageLoader::saveBMP(const std::string& filepath, const Image& image) {
 
     infoHeader.biSize = sizeof(BMPInfoHeader);
     infoHeader.biWidth = width;
-    infoHeader.biHeight = height; // Positive indicates standard bottom-up format
+    infoHeader.biHeight = height;
     infoHeader.biPlanes = 1;
-    infoHeader.biCompression = 0; // BI_RGB (uncompressed)
+    infoHeader.biCompression = 0;
     infoHeader.biXPelsPerMeter = 2835;
     infoHeader.biYPelsPerMeter = 2835;
 
     if (channels == 1) {
-        // Save as standard 8-bit grayscale BMP with 256-color linear palette
         uint16_t bpp = 8;
         infoHeader.biBitCount = bpp;
         infoHeader.biClrUsed = 256;
@@ -300,11 +286,9 @@ void ImageLoader::saveBMP(const std::string& filepath, const Image& image) {
         fileHeader.bfOffBits = sizeof(BMPFileHeader) + sizeof(BMPInfoHeader) + paletteSize;
         fileHeader.bfSize = fileHeader.bfOffBits + imageSize;
 
-        // Write file header and info header
         file.write(reinterpret_cast<const char*>(&fileHeader), sizeof(BMPFileHeader));
         file.write(reinterpret_cast<const char*>(&infoHeader), sizeof(BMPInfoHeader));
 
-        // Write 256 grayscale palette entries: B=i, G=i, R=i, Reserved=0
         std::vector<RGBQuad> palette(256);
         for (int i = 0; i < 256; ++i) {
             palette[i].rgbBlue = static_cast<uint8_t>(i);
@@ -314,7 +298,6 @@ void ImageLoader::saveBMP(const std::string& filepath, const Image& image) {
         }
         file.write(reinterpret_cast<const char*>(palette.data()), paletteSize);
 
-        // Write pixel rows in bottom-up order with padding
         std::vector<uint8_t> paddingBytes(padding, 0);
         for (int y = height - 1; y >= 0; --y) {
             for (int x = 0; x < width; ++x) {
@@ -326,7 +309,6 @@ void ImageLoader::saveBMP(const std::string& filepath, const Image& image) {
             }
         }
     } else if (channels == 3) {
-        // Save as 24-bit BGR BMP
         uint16_t bpp = 24;
         infoHeader.biBitCount = bpp;
         infoHeader.biClrUsed = 0;
@@ -350,7 +332,6 @@ void ImageLoader::saveBMP(const std::string& filepath, const Image& image) {
                 uint8_t g = image.getPixelFast(x, y, 1);
                 uint8_t b = image.getPixelFast(x, y, 2);
 
-                // Write BGR order
                 file.put(static_cast<char>(b));
                 file.put(static_cast<char>(g));
                 file.put(static_cast<char>(r));
@@ -360,13 +341,12 @@ void ImageLoader::saveBMP(const std::string& filepath, const Image& image) {
             }
         }
     } else if (channels == 4) {
-        // Save as 32-bit BGRA BMP
         uint16_t bpp = 32;
         infoHeader.biBitCount = bpp;
         infoHeader.biClrUsed = 0;
         infoHeader.biClrImportant = 0;
 
-        size_t rowStride = static_cast<size_t>(width) * 4; // Already 4-byte aligned
+        size_t rowStride = static_cast<size_t>(width) * 4;
         uint32_t imageSize = static_cast<uint32_t>(rowStride * height);
         infoHeader.biSizeImage = imageSize;
 

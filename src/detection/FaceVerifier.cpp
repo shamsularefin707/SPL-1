@@ -14,8 +14,6 @@
 
 namespace fer {
 
-// ============================ EigenspaceMixture ============================
-
 namespace {
 constexpr char kMixMagic[8] = {'F', 'E', 'R', 'N', 'F', 'M', '0', '1'};
 
@@ -37,9 +35,6 @@ EigenspaceMixture EigenspaceMixture::train(const std::vector<std::vector<double>
     }
     const size_t M = vectors.size();
 
-    // 1. Deterministic farthest-point initialisation (every 7th vector is a candidate, to keep
-    //    it cheap): start at vector 0, then repeatedly add the candidate farthest from all
-    //    centres chosen so far. Spreads the initial centres over the different textures.
     std::vector<std::vector<double>> centres{vectors[0]};
     while (static_cast<int>(centres.size()) < numClusters) {
         double best = -1.0;
@@ -55,7 +50,6 @@ EigenspaceMixture EigenspaceMixture::train(const std::vector<std::vector<double>
         centres.push_back(vectors[bestIdx]);
     }
 
-    // 2. Lloyd iterations: assign to nearest centre, move centre to the mean of its members.
     std::vector<int> assign(M, 0);
     for (int it = 0; it < kMeansIterations; ++it) {
         for (size_t i = 0; i < M; ++i) {
@@ -83,7 +77,6 @@ EigenspaceMixture EigenspaceMixture::train(const std::vector<std::vector<double>
         }
     }
 
-    // 3. One PCA model per (large enough) cluster.
     EigenspaceMixture mix;
     size_t used = 0;
     std::vector<size_t> counts;
@@ -92,7 +85,7 @@ EigenspaceMixture EigenspaceMixture::train(const std::vector<std::vector<double>
         for (size_t i = 0; i < M; ++i) {
             if (assign[i] == c) members.push_back(vectors[i]);
         }
-        if (members.size() <= D + 10) continue; // too few samples for a D-dimensional covariance
+        if (members.size() <= D + 10) continue;
         mix.components_.push_back(FaceSpaceModel::trainFromVectors(members, patchSize, componentsPerCluster));
         counts.push_back(members.size());
         used += members.size();
@@ -109,7 +102,6 @@ double EigenspaceMixture::negLogLikelihood(const std::vector<double>& x) const {
         throw std::logic_error("EigenspaceMixture::negLogLikelihood: model not trained/loaded.");
     }
     const double D = static_cast<double>(x.size());
-    // log p(x) = log sum_c pi_c p_c(x), with log p_c(x) = -D/2 * n_c(x). Log-sum-exp for stability.
     std::vector<double> t(components_.size());
     double m = -std::numeric_limits<double>::max();
     for (size_t c = 0; c < components_.size(); ++c) {
@@ -173,8 +165,6 @@ EigenspaceMixture EigenspaceMixture::load(const std::string& path) {
     return mix;
 }
 
-// ================================ FaceVerifier ================================
-
 FaceVerifier::FaceVerifier(FaceSpaceModel face, EigenspaceMixture nonFace)
     : face_(std::move(face)), nonFace_(std::move(nonFace)) {}
 
@@ -194,9 +184,6 @@ double FaceVerifier::logLikelihoodRatio(const std::vector<double>& x) const {
     if (!isValid()) {
         throw std::logic_error("FaceVerifier::logLikelihoodRatio: models not loaded.");
     }
-    // A face is (nearly) left-right symmetric, so a window and its mirror image are two views of
-    // the same evidence. Averaging the two ratios halves the noise of a single measurement
-    // (window-level AUC 0.914 -> 0.922 dev, 0.860 -> 0.878 stress).
     const int S = patchSize();
     std::vector<double> mirrored(x.size());
     for (int y = 0; y < S; ++y) {
@@ -225,9 +212,9 @@ std::vector<std::vector<double>> FaceVerifier::nearMissFragments(const Image& fa
     const int oy = H - ch;
     std::vector<std::vector<double>> out;
     out.reserve(6);
-    out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, 0, W, ch, patchSize));   // top 60%
-    out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, oy, W, ch, patchSize));  // bottom 60%
-    out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, 0, cw, ch, patchSize));  // corners
+    out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, 0, W, ch, patchSize));
+    out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, oy, W, ch, patchSize));
+    out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, 0, cw, ch, patchSize));
     out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, ox, 0, cw, ch, patchSize));
     out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, 0, oy, cw, ch, patchSize));
     out.push_back(FaceSpaceModel::vectorizeRegion(faceGray, ox, oy, cw, ch, patchSize));
@@ -242,8 +229,6 @@ std::vector<std::vector<double>> FaceVerifier::mineStageOneWindows(const Image& 
     }
     const Image gray = (image.channels() == 1) ? image : toGrayscale(image);
 
-    // Same stage-1 set-up as the detector defaults: 32x32 window, 3 upright templates plus
-    // +/-10 degree copies gated at 0.35, pyramid factor 0.92, stride 4, ZNCC 0.55 / structure 0.45.
     std::vector<FaceTemplate> templates = FaceTemplate::getDefaultTemplates(32, 32);
     const size_t upright = templates.size();
     for (size_t i = 0; i < upright; ++i) {

@@ -7,8 +7,6 @@ namespace fer {
 
 namespace {
 
-// Bilinear sample of channel c at a continuous position; returns false when (x, y) lies
-// outside the image (callers decide whether to fill or clamp).
 inline bool bilinear(const Image& img, double x, double y, int c, double& out) noexcept {
     const int w = img.width();
     const int h = img.height();

@@ -75,7 +75,6 @@ std::vector<BoundingBox> SlidingWindow::scanMultiTemplate(const Image& image,
 
     int maxX = imgW - winW;
     int maxY = imgH - winH;
-    // Adaptive scale-aware stride: use finer stride on downscaled levels where 1 px corresponds to large original step
     int effStrideX = (imgW < 160) ? std::max(1, std::min(strideX, 2)) : strideX;
     int effStrideY = (imgH < 160) ? std::max(1, std::min(strideY, 2)) : strideY;
     const size_t nPrimary = (numPrimaryTemplates == 0 || numPrimaryTemplates > templates.size())
@@ -110,4 +109,3 @@ std::vector<BoundingBox> SlidingWindow::scanMultiTemplate(const Image& image,
 }
 
 } // namespace fer
-

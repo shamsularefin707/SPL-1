@@ -25,11 +25,9 @@ ImagePyramid ImagePyramid::create(const Image& baseImage,
     int origH = baseImage.height();
 
     if (origW < minWidth || origH < minHeight) {
-        // Image is already smaller than minimum dimensions
         return pyramid;
     }
 
-    // Level 0: Original image at scale 1.0
     PyramidLevel level0;
     level0.image = baseImage;
     level0.scaleX = 1.0;
@@ -51,7 +49,6 @@ ImagePyramid ImagePyramid::create(const Image& baseImage,
             break;
         }
 
-        // Downsample sequentially from the previous level for smooth antialiasing
         const Image& srcImage = pyramid.levels_.back().image;
         Image scaledImage = resize(srcImage, nextW, nextH, InterpolationMethod::BILINEAR);
 

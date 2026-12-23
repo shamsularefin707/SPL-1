@@ -1,10 +1,5 @@
 #pragma once
 
-/**
- * @file FaceDetection.h
- * @brief Umbrella header for Module 2: Face Detection.
- */
-
 #include "BoundingBox.h"
 #include "DetectionResult.h"
 #include "ImagePyramid.h"

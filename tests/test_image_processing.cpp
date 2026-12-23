@@ -6,7 +6,6 @@
 #include <string>
 #include <filesystem>
 
-// Simple assertion macro with diagnostic output
 #define TEST_ASSERT(cond, msg) \
     do { \
         if (!(cond)) { \
@@ -20,14 +19,12 @@ namespace fs = std::filesystem;
 void testImageBasics() {
     std::cout << "[TEST] Image class basics & memory management... ";
 
-    // Default constructor
     fer::Image emptyImg;
     TEST_ASSERT(emptyImg.empty(), "Empty image should report empty");
     TEST_ASSERT(!emptyImg.isValid(), "Empty image should not be valid");
     TEST_ASSERT(emptyImg.width() == 0, "Width should be 0");
     TEST_ASSERT(emptyImg.height() == 0, "Height should be 0");
 
-    // Sized constructor
     fer::Image img(10, 20, 3, 128);
     TEST_ASSERT(!img.empty(), "Sized image should not be empty");
     TEST_ASSERT(img.isValid(), "Sized image should be valid");
@@ -38,13 +35,12 @@ void testImageBasics() {
     TEST_ASSERT(img.totalBytes() == 600, "Total bytes should be 600");
     TEST_ASSERT(img.getPixel(5, 5, 0) == 128, "Initial value should be 128");
 
-    // Pixel access & bounds checking
     img.setPixel(3, 4, 1, 240);
     TEST_ASSERT(img.getPixel(3, 4, 1) == 240, "Pixel set/get should match");
 
     bool threw = false;
     try {
-        img.getPixel(10, 5, 0); // Out of bounds X
+        img.getPixel(10, 5, 0);
     } catch (const std::out_of_range&) {
         threw = true;
     }
@@ -52,7 +48,7 @@ void testImageBasics() {
 
     threw = false;
     try {
-        img.getPixel(5, 20, 0); // Out of bounds Y
+        img.getPixel(5, 20, 0);
     } catch (const std::out_of_range&) {
         threw = true;
     }
@@ -60,19 +56,17 @@ void testImageBasics() {
 
     threw = false;
     try {
-        img.getPixel(5, 5, 3); // Out of bounds channel
+        img.getPixel(5, 5, 3);
     } catch (const std::out_of_range&) {
         threw = true;
     }
     TEST_ASSERT(threw, "Out-of-bounds channel should throw std::out_of_range");
 
-    // Deep copy test
     fer::Image copyImg = img;
     copyImg.setPixel(3, 4, 1, 10);
     TEST_ASSERT(img.getPixel(3, 4, 1) == 240, "Original should remain unchanged after mutating copy");
     TEST_ASSERT(copyImg.getPixel(3, 4, 1) == 10, "Copy should reflect mutated pixel");
 
-    // Move semantics test
     fer::Image movedImg = std::move(copyImg);
     TEST_ASSERT(movedImg.width() == 10 && movedImg.height() == 20, "Moved image should retain dimensions");
     TEST_ASSERT(movedImg.getPixel(3, 4, 1) == 10, "Moved image should retain pixels");
@@ -87,7 +81,6 @@ void testBMPLoadingAndSaving() {
     std::string testDir = "temp_test_bmp";
     fs::create_directories(testDir);
 
-    // Test with non-multiple-of-4 width to strictly exercise row padding logic:
     // Width 7 * 3 bpp = 21 bytes -> padded to 24 bytes (3 padding bytes per row)
     int w = 7;
     int h = 9;
@@ -117,7 +110,6 @@ void testBMPLoadingAndSaving() {
         }
     }
 
-    // Test 1-channel Grayscale BMP (Width 5 -> 5 bytes per row -> padded to 8 bytes)
     int gw = 5;
     int gh = 7;
     fer::Image grayImg(gw, gh, 1);
@@ -140,7 +132,6 @@ void testBMPLoadingAndSaving() {
         }
     }
 
-    // Clean up temporary test files
     fs::remove_all(testDir);
 
     std::cout << "PASSED\n";
@@ -174,7 +165,6 @@ void testGrayscaleConversion() {
     TEST_ASSERT(gray.getPixel(1, 0) == 150, "Pixel 1 grayscale mismatch");
     TEST_ASSERT(gray.getPixel(2, 0) == 20, "Pixel 2 grayscale mismatch");
 
-    // Idempotency: Grayscale on 1-channel image returns identical image
     fer::Image grayAgain = fer::toGrayscale(gray);
     TEST_ASSERT(grayAgain.channels() == 1, "Should remain 1 channel");
     TEST_ASSERT(grayAgain.getPixel(1, 0) == 150, "Pixel value should be identical");
@@ -194,13 +184,11 @@ void testResizing() {
     src.setPixel(0, 1, 200);
     src.setPixel(1, 1, 255);
 
-    // Resize to 4x4
     fer::Image dst = fer::resize(src, 4, 4, fer::InterpolationMethod::BILINEAR);
     TEST_ASSERT(dst.width() == 4, "Resized width should be 4");
     TEST_ASSERT(dst.height() == 4, "Resized height should be 4");
     TEST_ASSERT(dst.channels() == 1, "Resized channels should be 1");
 
-    // Values should be monotonic along rows and columns
     for (int y = 0; y < 4; ++y) {
         for (int x = 1; x < 4; ++x) {
             TEST_ASSERT(dst.getPixel(x, y) >= dst.getPixel(x - 1, y),
@@ -214,7 +202,6 @@ void testResizing() {
         }
     }
 
-    // Downsampling test: 100x100 to 132x132 (upscaling) and 200x200 to 132x132 (downscaling)
     fer::Image large(200, 200, 3, 50);
     fer::Image downscaled = fer::resize(large, 132, 132);
     TEST_ASSERT(downscaled.width() == 132, "Downscaled width should be 132");
@@ -228,13 +215,12 @@ void testContrastStretching() {
     std::cout << "[TEST] Contrast stretching & boundary cases... ";
 
     fer::Image img(5, 1, 1);
-    img.setPixel(0, 0, 50);  // <= low
-    img.setPixel(1, 0, 100); // intermediate
-    img.setPixel(2, 0, 150); // intermediate
-    img.setPixel(3, 0, 200); // >= high
-    img.setPixel(4, 0, 20);  // < low
+    img.setPixel(0, 0, 50);
+    img.setPixel(1, 0, 100);
+    img.setPixel(2, 0, 150);
+    img.setPixel(3, 0, 200);
+    img.setPixel(4, 0, 20);
 
-    // Low = 50, High = 200
     fer::Image stretched = fer::contrastStretch(img, 50, 200);
 
     TEST_ASSERT(stretched.getPixel(0, 0) == 0, "Value at low threshold must map to 0");
@@ -246,13 +232,11 @@ void testContrastStretching() {
     // Intermediate: (150 - 50) / 150 * 255 = 100 / 150 * 255 = 170
     TEST_ASSERT(stretched.getPixel(2, 0) == 170, "Intermediate value mapping mismatch");
 
-    // Test low == high
     fer::Image step = fer::contrastStretch(img, 100, 100);
     TEST_ASSERT(step.getPixel(0, 0) == 0, "Val < 100 should map to 0");
     TEST_ASSERT(step.getPixel(1, 0) == 255, "Val >= 100 should map to 255");
     TEST_ASSERT(step.getPixel(2, 0) == 255, "Val >= 100 should map to 255");
 
-    // Test low > high (should throw std::invalid_argument)
     bool caught = false;
     try {
         fer::contrastStretch(img, 200, 50);
@@ -261,9 +245,7 @@ void testContrastStretching() {
     }
     TEST_ASSERT(caught, "low > high must throw std::invalid_argument");
 
-    // Test autoContrastStretch
     fer::Image autoStretched = fer::autoContrastStretch(img);
-    // Min was 20, Max was 200
     TEST_ASSERT(autoStretched.getPixel(4, 0) == 0, "Min pixel should stretch to 0");
     TEST_ASSERT(autoStretched.getPixel(3, 0) == 255, "Max pixel should stretch to 255");
 
@@ -273,34 +255,27 @@ void testContrastStretching() {
 void testPercentileContrastStretch() {
     std::cout << "[TEST] Percentile contrast stretching (paper Eq. 3)... ";
 
-    // 1. Ramp image: 100 pixels with values 0 to 99
     fer::Image img(100, 1, 1);
     for (int i = 0; i < 100; ++i) {
         img.setPixelFast(i, 0, 0, static_cast<uint8_t>(i));
     }
 
-    // Stretch with 5th to 95th percentile
     fer::Image pctStretched = fer::percentileContrastStretch(img, 5.0, 95.0);
     TEST_ASSERT(pctStretched.isValid(), "Output must be valid");
-    // Pixels at or below 5th percentile (indices 0..4) should clamp to 0
     TEST_ASSERT(pctStretched.getPixel(0, 0) == 0, "Lower percentile pixels must clamp to 0");
     TEST_ASSERT(pctStretched.getPixel(4, 0) == 0, "5th percentile cutoff pixel must map to 0");
-    // Pixels at or above 95th percentile (indices 94..99) should clamp to 255
     TEST_ASSERT(pctStretched.getPixel(94, 0) == 255, "95th percentile cutoff pixel must map to 255");
     TEST_ASSERT(pctStretched.getPixel(99, 0) == 255, "Upper percentile pixels must clamp to 255");
 
-    // 2. Constant image: all pixels = 120
     fer::Image uniform(50, 50, 1, 120);
     fer::Image uniformStretched = fer::percentileContrastStretch(uniform, 1.0, 99.0);
     TEST_ASSERT(uniformStretched.isValid(), "Uniform output must be valid");
     TEST_ASSERT(uniformStretched.getPixel(0, 0) == 120, "Constant image must be safely preserved without error");
 
-    // 3. Degenerate bounds (lowPct >= highPct)
     fer::Image degen = fer::percentileContrastStretch(img, 95.0, 5.0);
     TEST_ASSERT(degen.isValid(), "Degenerate bounds must safely return valid image");
     TEST_ASSERT(degen.getPixel(50, 0) == img.getPixel(50, 0), "Degenerate bounds should return unchanged copy");
 
-    // 4. Color image test
     fer::Image colorImg(20, 20, 3, 100);
     colorImg.setPixel(0, 0, 0, 10);
     colorImg.setPixel(19, 19, 2, 240);
@@ -331,12 +306,10 @@ void testHistogramAndEqualization() {
     }
     TEST_ASSERT(sum == static_cast<uint32_t>(w * h), "Sum of histogram bins must equal total pixels");
 
-    // Histogram equalization
     fer::Image eq = fer::equalizeHistogram(img);
     TEST_ASSERT(eq.width() == w && eq.height() == h, "Dimensions must be preserved");
     TEST_ASSERT(eq.channels() == 1, "Equalized image must be 1 channel");
 
-    // Output values must be in [0, 255]
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             uint8_t val = eq.getPixelFast(x, y, 0);
@@ -344,7 +317,6 @@ void testHistogramAndEqualization() {
         }
     }
 
-    // Critical Edge Case: Constant/Uniform Image (division-by-zero check)
     fer::Image uniform(20, 20, 1, 100);
     fer::Image eqUniform = fer::equalizeHistogram(uniform);
     TEST_ASSERT(eqUniform.width() == 20 && eqUniform.height() == 20, "Uniform dimensions preserved");
@@ -360,7 +332,6 @@ void testHistogramAndEqualization() {
 void testFERPreprocessingPipeline() {
     std::cout << "[TEST] End-to-end FER preprocessing pipeline... ";
 
-    // Test with arbitrary dimension RGB input (e.g. 180 x 220)
     int inW = 180;
     int inH = 220;
     fer::Image input(inW, inH, 3);
@@ -372,14 +343,12 @@ void testFERPreprocessingPipeline() {
         }
     }
 
-    // 1. Default overload: uses percentile contrast stretch (paper Eq. 3)
     fer::Image defaultResult = fer::preprocessForFER(input);
     TEST_ASSERT(defaultResult.width() == fer::FER_TARGET_WIDTH, "FER target width must be 132");
     TEST_ASSERT(defaultResult.height() == fer::FER_TARGET_HEIGHT, "FER target height must be 132");
     TEST_ASSERT(defaultResult.channels() == 1, "FER target channels must be 1");
     TEST_ASSERT(defaultResult.isValid(), "Output image must be valid");
 
-    // 2. Legacy overload: manual thresholds
     fer::Image result = fer::preprocessForFER(input, 10, 240, false);
     TEST_ASSERT(result.width() == fer::FER_TARGET_WIDTH, "FER target width must be 132");
     TEST_ASSERT(result.height() == fer::FER_TARGET_HEIGHT, "FER target height must be 132");

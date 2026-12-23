@@ -56,7 +56,6 @@ void FaceTemplate::precomputeStatistics() {
 
     if (weightedStdDev_ > 1e-6) {
         for (size_t i = 0; i < n; ++i) {
-            // Pre-multiply by weight and pre-divide by stdDev for fastest ZNCC dot product:
             normalizedValues_[i] = (weights_[i] * (values_[i] - weightedMean_)) / weightedStdDev_;
         }
     } else {
@@ -73,10 +72,9 @@ FaceTemplate FaceTemplate::createCanonical(int width, int height) {
         for (int x = 0; x < width; ++x) {
             double nx = static_cast<double>(x + 0.5) / width;
 
-            // Uniform base skin luminance across the face
             double val = 140.0;
 
-            // Forehead highlight
+            // Forehead
             double dfh_x = (nx - 0.50) / 0.25;
             double dfh_y = (ny - 0.18) / 0.08;
             val += 25.0 * std::exp(-0.5 * (dfh_x * dfh_x + dfh_y * dfh_y));
@@ -90,7 +88,7 @@ FaceTemplate FaceTemplate::createCanonical(int width, int height) {
             double dreb_y = (ny - 0.30) / 0.04;
             val -= 30.0 * std::exp(-0.5 * (dreb_x * dreb_x + dreb_y * dreb_y));
 
-            // Eye sockets (dark dips)
+            // Eye sockets
             double dle_x = (nx - 0.31) / 0.09;
             double dle_y = (ny - 0.40) / 0.06;
             val -= 55.0 * std::exp(-0.5 * (dle_x * dle_x + dle_y * dle_y));
@@ -99,12 +97,12 @@ FaceTemplate FaceTemplate::createCanonical(int width, int height) {
             double dre_y = (ny - 0.40) / 0.06;
             val -= 55.0 * std::exp(-0.5 * (dre_x * dre_x + dre_y * dre_y));
 
-            // Nose bridge (bright vertical ridge)
+            // Nose bridge
             double dn_x = (nx - 0.50) / 0.06;
             double dn_y = (ny - 0.46) / 0.12;
             val += 35.0 * std::exp(-0.5 * (dn_x * dn_x + dn_y * dn_y));
 
-            // Cheeks (bright skin)
+            // Cheeks
             double dlc_x = (nx - 0.24) / 0.10;
             double dlc_y = (ny - 0.54) / 0.08;
             val += 22.0 * std::exp(-0.5 * (dlc_x * dlc_x + dlc_y * dlc_y));
@@ -113,17 +111,17 @@ FaceTemplate FaceTemplate::createCanonical(int width, int height) {
             double drc_y = (ny - 0.54) / 0.08;
             val += 22.0 * std::exp(-0.5 * (drc_x * drc_x + drc_y * drc_y));
 
-            // Mouth slit (dark horizontal dip)
+            // Mouth slit
             double dm_x = (nx - 0.50) / 0.16;
             double dm_y = (ny - 0.73) / 0.05;
             val -= 45.0 * std::exp(-0.5 * (dm_x * dm_x + dm_y * dm_y));
 
-            // Chin highlight
+            // Chin
             double dc_x = (nx - 0.50) / 0.14;
             double dc_y = (ny - 0.88) / 0.06;
             val += 25.0 * std::exp(-0.5 * (dc_x * dc_x + dc_y * dc_y));
 
-            // Smooth apodization weight mask: fades outside the face oval
+            // Weight mask: fades outside the face oval
             double dx = (nx - 0.5) / 0.40;
             double dy = (ny - 0.52) / 0.46;
             double r2 = dx * dx + dy * dy;
@@ -156,10 +154,9 @@ FaceTemplate FaceTemplate::createLeftLit(int width, int height) {
         for (int x = 0; x < width; ++x) {
             double nx = static_cast<double>(x + 0.5) / width;
 
-            // Base skin tone with lateral illumination gradient (left brighter)
             double val = 140.0 + (0.5 - nx) * 32.0;
 
-            // Forehead highlight (shifted slightly left)
+            // Forehead
             double dfh_x = (nx - 0.45) / 0.25;
             double dfh_y = (ny - 0.18) / 0.08;
             val += 25.0 * std::exp(-0.5 * (dfh_x * dfh_x + dfh_y * dfh_y));
@@ -187,7 +184,7 @@ FaceTemplate FaceTemplate::createLeftLit(int width, int height) {
             double dn_y = (ny - 0.46) / 0.12;
             val += 32.0 * std::exp(-0.5 * (dn_x * dn_x + dn_y * dn_y));
 
-            // Cheeks: left cheek prominent, right cheek in shadow
+            // Cheeks
             double dlc_x = (nx - 0.24) / 0.10;
             double dlc_y = (ny - 0.54) / 0.08;
             val += 28.0 * std::exp(-0.5 * (dlc_x * dlc_x + dlc_y * dlc_y));
@@ -201,12 +198,11 @@ FaceTemplate FaceTemplate::createLeftLit(int width, int height) {
             double dm_y = (ny - 0.73) / 0.05;
             val -= 40.0 * std::exp(-0.5 * (dm_x * dm_x + dm_y * dm_y));
 
-            // Chin highlight
+            // Chin
             double dc_x = (nx - 0.48) / 0.14;
             double dc_y = (ny - 0.88) / 0.06;
             val += 22.0 * std::exp(-0.5 * (dc_x * dc_x + dc_y * dc_y));
 
-            // Apodization mask
             double dx = (nx - 0.5) / 0.40;
             double dy = (ny - 0.52) / 0.46;
             double r2 = dx * dx + dy * dy;
@@ -236,10 +232,9 @@ FaceTemplate FaceTemplate::createRightLit(int width, int height) {
         for (int x = 0; x < width; ++x) {
             double nx = static_cast<double>(x + 0.5) / width;
 
-            // Base skin tone with lateral illumination gradient (right brighter)
             double val = 140.0 + (nx - 0.5) * 32.0;
 
-            // Forehead highlight (shifted slightly right)
+            // Forehead
             double dfh_x = (nx - 0.55) / 0.25;
             double dfh_y = (ny - 0.18) / 0.08;
             val += 25.0 * std::exp(-0.5 * (dfh_x * dfh_x + dfh_y * dfh_y));
@@ -267,7 +262,7 @@ FaceTemplate FaceTemplate::createRightLit(int width, int height) {
             double dn_y = (ny - 0.46) / 0.12;
             val += 32.0 * std::exp(-0.5 * (dn_x * dn_x + dn_y * dn_y));
 
-            // Cheeks: right cheek prominent, left cheek in shadow
+            // Cheeks
             double dlc_x = (nx - 0.24) / 0.10;
             double dlc_y = (ny - 0.54) / 0.08;
             val += 12.0 * std::exp(-0.5 * (dlc_x * dlc_x + dlc_y * dlc_y));
@@ -281,12 +276,11 @@ FaceTemplate FaceTemplate::createRightLit(int width, int height) {
             double dm_y = (ny - 0.73) / 0.05;
             val -= 40.0 * std::exp(-0.5 * (dm_x * dm_x + dm_y * dm_y));
 
-            // Chin highlight
+            // Chin
             double dc_x = (nx - 0.52) / 0.14;
             double dc_y = (ny - 0.88) / 0.06;
             val += 22.0 * std::exp(-0.5 * (dc_x * dc_x + dc_y * dc_y));
 
-            // Apodization mask
             double dx = (nx - 0.5) / 0.40;
             double dy = (ny - 0.52) / 0.46;
             double r2 = dx * dx + dy * dy;
@@ -316,21 +310,20 @@ FaceTemplate FaceTemplate::createSoftContour(int width, int height) {
         for (int x = 0; x < width; ++x) {
             double nx = static_cast<double>(x + 0.5) / width;
 
-            // Broad face luminance: bright center oval, gentle eye dip, subtle nose bridge
             double val = 135.0;
 
             // Forehead
             double dfh_y = (ny - 0.20) / 0.12;
             val += 20.0 * std::exp(-0.5 * (dfh_y * dfh_y));
 
-            // Soft eye region dip across the band
+            // Eye region
             double de_y = (ny - 0.38) / 0.08;
             double de_x1 = (nx - 0.32) / 0.12;
             double de_x2 = (nx - 0.68) / 0.12;
             val -= 35.0 * std::exp(-0.5 * (de_x1 * de_x1 + de_y * de_y));
             val -= 35.0 * std::exp(-0.5 * (de_x2 * de_x2 + de_y * de_y));
 
-            // Soft nose
+            // Nose
             double dn_x = (nx - 0.50) / 0.10;
             double dn_y = (ny - 0.50) / 0.15;
             val += 25.0 * std::exp(-0.5 * (dn_x * dn_x + dn_y * dn_y));
@@ -342,17 +335,16 @@ FaceTemplate FaceTemplate::createSoftContour(int width, int height) {
             val += 20.0 * std::exp(-0.5 * (dc_x1 * dc_x1 + dc_y * dc_y));
             val += 20.0 * std::exp(-0.5 * (dc_x2 * dc_x2 + dc_y * dc_y));
 
-            // Soft mouth dip
+            // Mouth
             double dm_x = (nx - 0.50) / 0.20;
             double dm_y = (ny - 0.74) / 0.08;
             val -= 30.0 * std::exp(-0.5 * (dm_x * dm_x + dm_y * dm_y));
 
-            // Soft chin
+            // Chin
             double dch_x = (nx - 0.50) / 0.18;
             double dch_y = (ny - 0.88) / 0.08;
             val += 18.0 * std::exp(-0.5 * (dch_x * dch_x + dch_y * dch_y));
 
-            // Smooth elliptical weight
             double dx = (nx - 0.5) / 0.42;
             double dy = (ny - 0.52) / 0.46;
             double r2 = dx * dx + dy * dy;
@@ -421,7 +413,7 @@ FaceTemplate FaceTemplate::rotated(const FaceTemplate& src, double degrees) {
             const double sy = cy - s * dx + c * dy;
             const size_t o = static_cast<size_t>(y) * w + x;
             if (sx < 0.0 || sy < 0.0 || sx > w - 1.0 || sy > h - 1.0) {
-                continue; // outside the source window: weight 0 (ignored by ZNCC)
+                continue; // outside the source window
             }
             const int x0 = static_cast<int>(std::floor(sx));
             const int y0 = static_cast<int>(std::floor(sy));

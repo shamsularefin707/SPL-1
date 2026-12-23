@@ -58,7 +58,6 @@ void drawBoundingBox(Image& image, const BoundingBox& box,
     int bw = box.width;
     int bh = box.height;
 
-    // Helper lambda to draw a pixel safely
     auto setCol = [&](int px, int py) {
         if (px >= 0 && px < imgW && py >= 0 && py < imgH) {
             if (channels == 1) {
@@ -72,7 +71,6 @@ void drawBoundingBox(Image& image, const BoundingBox& box,
         }
     };
 
-    // Draw top and bottom horizontal lines
     for (int t = 0; t < thickness; ++t) {
         int topY = by + t;
         int botY = by + bh - 1 - t;
@@ -82,7 +80,6 @@ void drawBoundingBox(Image& image, const BoundingBox& box,
         }
     }
 
-    // Draw left and right vertical lines
     for (int t = 0; t < thickness; ++t) {
         int leftX = bx + t;
         int rightX = bx + bw - 1 - t;
@@ -105,7 +102,6 @@ Image drawBoundingBoxes(const Image& image, const std::vector<BoundingBox>& boxe
 
     Image annotated;
     if (channels == 1) {
-        // Promote 1-channel grayscale to 3-channel RGB for vivid colored box rendering
         annotated = Image(width, height, 3);
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
@@ -116,7 +112,7 @@ Image drawBoundingBoxes(const Image& image, const std::vector<BoundingBox>& boxe
             }
         }
     } else {
-        annotated = image; // Copy existing 3/4-channel image
+        annotated = image;
     }
 
     for (const auto& box : boxes) {
@@ -133,7 +129,7 @@ void drawRotatedRect(Image& image, double cx, double cy, double w, double h, dou
     }
     const double rad = degrees * 3.14159265358979323846 / 180.0;
     const double c = std::cos(rad), s = std::sin(rad);
-    // Corners in the rectangle's own frame, then rotated: p = centre + R(theta) * (dx, dy).
+    // p = centre + R(theta) * (dx, dy)
     const double dx[4] = {-0.5 * w, 0.5 * w, 0.5 * w, -0.5 * w};
     const double dy[4] = {-0.5 * h, -0.5 * h, 0.5 * h, 0.5 * h};
     double px[4], py[4];

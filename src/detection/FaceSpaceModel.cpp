@@ -40,11 +40,8 @@ std::vector<double> FaceSpaceModel::vectorizeRegion(const Image& gray, int x, in
     const int imgW = gray.width();
     const int imgH = gray.height();
 
-    // 1. Area-average resample of the region to S x S.
-    //    Output cell (i, j) covers the source rectangle [x + j*w/S, x + (j+1)*w/S) x (...).
-    //    Every source pixel overlapping the cell contributes with its fractional overlap,
-    //    so the result is a proper low-pass (anti-aliased) reduction for any region size,
-    //    and bilinear-style interpolation for regions smaller than S (upsampling).
+    // Area-average resample of the region to S x S.
+    // Output cell (i, j) covers the source rectangle [x + j*w/S, x + (j+1)*w/S) x (...).
     Image patch(S, S, 1);
     const double sx = static_cast<double>(w) / S;
     const double sy = static_cast<double>(h) / S;
@@ -73,11 +70,9 @@ std::vector<double> FaceSpaceModel::vectorizeRegion(const Image& gray, int x, in
         }
     }
 
-    // 2. Histogram equalisation (Module 1) removes global illumination / contrast differences,
-    //    exactly as the paper's normalisation stage does for the recogniser.
     Image eq = equalizeHistogram(patch);
 
-    // 3. Zero mean, unit L2 norm: the remaining gain/offset invariance.
+    // Zero mean, unit L2 norm
     const size_t D = static_cast<size_t>(S) * S;
     std::vector<double> v(D);
     double mean = 0.0;
@@ -95,7 +90,7 @@ std::vector<double> FaceSpaceModel::vectorizeRegion(const Image& gray, int x, in
         const double inv = 1.0 / std::sqrt(norm2);
         for (double& e : v) e *= inv;
     }
-    return v; // a perfectly flat patch stays the zero vector (maximally non-face-like)
+    return v; // a flat patch stays the zero vector
 }
 
 FaceSpaceModel FaceSpaceModel::train(const std::vector<Image>& faces, int patchSize,
@@ -122,8 +117,7 @@ FaceSpaceModel FaceSpaceModel::trainFromVectors(const std::vector<std::vector<do
         throw std::invalid_argument("FaceSpaceModel::train: invalid patchSize / numComponents.");
     }
     if (vectors.size() <= static_cast<size_t>(patchSize * patchSize)) {
-        // With M <= D the covariance is rank-deficient and rho (the residual variance) would
-        // be estimated from a degenerate spectrum. Refuse rather than produce a bad model.
+        // With M <= D the covariance is rank-deficient.
         throw std::invalid_argument("FaceSpaceModel::train: need more training faces than patch dimensions.");
     }
     for (const auto& v : vectors) {
@@ -132,7 +126,6 @@ FaceSpaceModel FaceSpaceModel::trainFromVectors(const std::vector<std::vector<do
         }
     }
 
-    // M (thousands) >> D (400): the D x D feature-space covariance is the feasible formulation.
     PCAModel pca = PCA::fit(vectors, numComponents, PCAMethod::FEATURE_SPACE_COVARIANCE);
 
     FaceSpaceModel m;
@@ -148,7 +141,7 @@ FaceSpaceModel FaceSpaceModel::trainFromVectors(const std::vector<std::vector<do
     for (double l : m.eigenvalues_) retained += l;
     m.rho_ = (pca.totalVariance - retained) / static_cast<double>(D - K);
 
-    // Guard every divisor: a near-zero eigenvalue or rho would let one coordinate dominate d(x).
+    // a near-zero eigenvalue or rho would let one coordinate dominate d(x)
     const double floorVar = 1e-9 * std::max(1e-12, pca.totalVariance);
     m.rho_ = std::max(m.rho_, floorVar);
     for (double& l : m.eigenvalues_) l = std::max(l, floorVar);
@@ -210,7 +203,6 @@ double FaceSpaceModel::negLogLikelihood(const std::vector<double>& x) const {
     const double K = static_cast<double>(eigenvalues_.size());
     double logDet = (D - K) * std::log(rho_);
     for (double l : eigenvalues_) logDet += std::log(l);
-    // normalizedDistance() = (DIFS + DFFS/rho) / D, so only the log-determinant is added.
     return normalizedDistance(x) + logDet / D;
 }
 

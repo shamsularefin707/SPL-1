@@ -76,16 +76,15 @@ static std::vector<LocalMinPt> findCandidateLocalMinima(const Image &gray,
 bool isSkinPixel(uint8_t r, uint8_t g, uint8_t b) noexcept {
   double sum = static_cast<double>(r) + g + b;
   if (sum < 40.0) {
-    return false; // Exclude deep shadows/black
+    return false; // deep shadows
   }
-  // Red prominence invariant across human complexions
   if (r <= g || (r - g < 6) || (r - b < 6)) {
     return false;
   }
   double minVal = std::min({r, g, b});
   double sat = 1.0 - (3.0 * minVal) / sum;
   if (sat < 0.10) {
-    return false; // Exclude washed-out whites/grays
+    return false; // washed-out whites/grays
   }
 
   double y = 0.299000 * r + 0.587000 * g + 0.114000 * b;
@@ -133,16 +132,13 @@ double computeSkinRatio(const Image &colorImg,
   return static_cast<double>(skinCount) / totalSampled;
 }
 
-// A 3/4-channel image whose R, G and B are (nearly) identical everywhere is a
-// grayscale picture that was merely *stored* as color (very common for BMP
-// exports). It carries no chrominance, so the skin filter must not be applied
-// to it.
+// grayscale picture that was merely stored as color
 bool isEffectivelyGrayscale(const Image &img) noexcept {
   if (img.channels() < 3)
     return true;
   const int w = img.width();
   const int h = img.height();
-  const int step = 3; // sample every 3rd pixel in both directions
+  const int step = 3;
   long total = 0, colored = 0;
   for (int y = 0; y < h; y += step) {
     for (int x = 0; x < w; x += step) {
@@ -170,8 +166,7 @@ void FaceDetector::ensureFaceSpaceModel() {
     return;
   }
   faceSpaceLoadAttempted_ = true;
-  // Resolve relative to the working directory, then one level up (tests are often run
-  // from a build/ sub-directory).
+  // Resolve relative to the working directory, then one level up
   std::string path = config_.faceSpaceModelPath;
   if (!std::filesystem::exists(path) &&
       std::filesystem::exists("../" + config_.faceSpaceModelPath)) {
@@ -230,7 +225,6 @@ void FaceDetector::resetTemplates() {
   templates_ = FaceTemplate::getDefaultTemplates(config_.windowWidth,
                                                  config_.windowHeight);
   numUprightTemplates_ = templates_.size();
-  // Head-roll tolerance: add +/- rotated copies of every upright default template.
   if (config_.templateRotationDegrees > 0.0) {
     const size_t upright = templates_.size();
     for (size_t i = 0; i < upright; ++i) {
@@ -251,14 +245,10 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
     return results;
   }
 
-  // Ensure templates are populated
   if (templates_.empty()) {
     resetTemplates();
   }
 
-  // Step 2: Construct multi-scale Image Pyramid
-  // Rotated views (validMask != nullptr) are a fallback for tilted faces and may use a coarser
-  // pyramid to save time.
   const double pyramidFactor =
       (validMask != nullptr) ? config_.rotatedPyramidScaleFactor : config_.pyramidScaleFactor;
   ImagePyramid pyramid =
@@ -270,11 +260,6 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
 
   const bool useFaceSpace = faceSpaceActive();
 
-  // Step 3: Multi-scale Sliding Window scanning across pyramid levels.
-  // Windows are scanned down to a slightly lower "weak" threshold so that the
-  // weak-cluster rescue stage (Step 5b) can see faces whose peak score is just
-  // under similarityThreshold. The strong path below only ever receives
- 
   const double weakThreshold =
       config_.enableWeakClusterRescue
           ? std::max(0.0, config_.similarityThreshold - config_.weakCandidateMargin)
@@ -284,20 +269,16 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
   std::vector<DetectionResult> weakPool;      // weak + strong evidence for the rescue stage
 
   for (const auto &level : pyramid.levels()) {
-    // Precompute integral image for O(1) rectangular statistics at this scale
     IntegralImage ii(level.image);
 
-    // Run sliding-window on current pyramid level
     std::vector<BoundingBox> levelBoxes = SlidingWindow::scanMultiTemplate(
         level.image, templates_, config_.strideX, config_.strideY,
         weakThreshold, &ii, config_.znccWeight, config_.structureWeight,
         numUprightTemplates_, config_.rotatedTemplateGate);
 
-    // Map candidate bounding boxes back to original image space
     for (auto box : levelBoxes) {
       BoundingBox origBox = level.mapToOriginal(box);
 
-      // Filter by configured minimum and maximum face dimensions
       if (origBox.width < minFace || origBox.height < minFace ||
           origBox.width > maxFace || origBox.height > maxFace) {
         continue;
@@ -310,16 +291,13 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
         continue;
       }
 
-      // Only windows that reached the real threshold may enter the strong path
       const bool strongEligible = box.confidence >= config_.similarityThreshold;
 
-      // In color images, evaluate skin chromaticity if enabled
       if (useSkinFilter) {
         double skinRatio = computeSkinRatio(image, origBox);
-        // If not soft-only mode, enforce minimal threshold
         if (!config_.softSkinFilterOnly &&
             skinRatio < config_.skinHardRejectRatio) {
-          continue; // Discard non-skin surfaces in color images
+          continue;
         }
         if (skinRatio < config_.skinRatioThreshold) {
           double factor =
@@ -330,10 +308,6 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
         }
       }
 
-      // Stage 2 (face-space verification): rescore the window by how face-like it is under
-      // the eigenface model learned from real FER2013 faces. Evaluated on the pyramid-level
-      // window itself (already anti-aliased by the pyramid), only for the few windows that
-      // survived stage 1, so its O(K*D) cost is negligible.
       if (useFaceSpace) {
         box.confidence *= faceSpaceMultiplier(
             faceSpace_.normalizedDistance(level.image, box.x, box.y, box.width, box.height));
@@ -351,8 +325,6 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
     }
   }
 
-  // Step 4: Non-Maximum Suppression (NMS) to eliminate redundant overlapping
-  // boxes
   if (config_.useClusterNMS && config_.minNeighbors >= 2) {
     results = NonMaximumSuppression::clusterSuppress(
         rawCandidates, config_.nmsThreshold, config_.minNeighbors);
@@ -370,8 +342,6 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
         results, config_.centerNestedAreaRatio);
   }
 
-  
-  // Symmetry)
   if (config_.enableEyePairVerification || config_.enableMirrorSymmetry) {
     std::vector<DetectionResult> verified;
     verified.reserve(results.size());
@@ -392,7 +362,7 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
     results = std::move(verified);
   }
 
-  // Step 5b: Weak-cluster rescue (additive: adds faces, never moves the detections above).
+  // Weak-cluster rescue
   if (config_.enableWeakClusterRescue && !weakPool.empty()) {
     rescueWeakFaces(gray, std::move(weakPool), results,
                     static_cast<int>(pyramid.levels().size()));
@@ -409,15 +379,12 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
     }
   }
 
-  // Step 6: remove face fragments (sub-part responses of an accepted face). Runs after
-  // the rescue stage so rescued faces can own fragments too.
+  // Runs after the rescue stage so rescued faces can own fragments too.
   if (config_.enableFragmentSuppression) {
     results = NonMaximumSuppression::dropFaceFragments(
         std::move(results), config_.fragmentMaxAreaRatio, config_.fragmentVerticalMargin);
   }
 
-  // Sort final detections by confidence descending with deterministic
-  // coordinate tie-breaking
   std::sort(results.begin(), results.end(),
             [](const DetectionResult &a, const DetectionResult &b) {
               if (std::abs(a.confidence - b.confidence) > 1e-7) {
@@ -437,7 +404,6 @@ std::vector<DetectionResult> FaceDetector::detectUpright(const Image &image, con
 
 namespace {
 
-// One scanned view of the photo: the upright working image, or a rotated copy of it.
 struct View {
   RotationFrame frame;   // working image -> this view
   Image color;           // for the skin filter (empty when the filter is off)
@@ -446,19 +412,14 @@ struct View {
   bool rotated{false};
 };
 
-// A detection found in one view, remembered in that view's coordinates for refinement.
 struct ViewCandidate {
   DetectionResult det;   // in WORKING-image coordinates (axis-aligned box + roll)
   BoundingBox viewBox;   // in the view's coordinates (upright face box)
   size_t viewIndex{0};
 };
 
-// Maps an upright face box of a view back to the working image: axis-aligned box of the
-// rotated face rectangle, plus the roll angle and the face's own size.
 DetectionResult toWorking(const View &v, const BoundingBox &vb, double conf,
                           const FaceDetectionConfig &cfg) {
-  // Output box convention (see FaceDetectionConfig::outputBoxWidthScale): the face rectangle
-  // is derived from the square stage-1 window in the view where the face is upright.
   const double side = vb.width;
   const double fw = cfg.outputBoxWidthScale * side;
   const double fh = cfg.outputBoxHeightScale * side;
@@ -475,13 +436,12 @@ DetectionResult toWorking(const View &v, const BoundingBox &vb, double conf,
   d.rollDegrees = v.frame.degrees;
   d.faceWidth = static_cast<int>(std::lround(fw));
   d.faceHeight = static_cast<int>(std::lround(fh));
-  d.centerX = cx; 
+  d.centerX = cx;   // unclamped face centre (working-image pixels)
   d.centerY = cy;
   return d;
 }
 
-// Greedy cross-view suppression: the same face is usually found in two neighbouring views
-// (templates overlap by +/-10 degrees). Keep the most confident; drop any other whose box
+// Keep the most confident; drop any other whose box
 // overlaps it (IoU) or whose centre lies inside it.
 std::vector<ViewCandidate> mergeViews(std::vector<ViewCandidate> c, double iou, bool byVerifier) {
   std::stable_sort(c.begin(), c.end(), [byVerifier](const ViewCandidate &a, const ViewCandidate &b) {
@@ -514,8 +474,6 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
     return results;
   }
 
-  // Step 0: working resolution. Big photos are scanned smaller (the pyramid would otherwise
-  // spend most of its time on levels whose windows are far smaller than any face we accept).
   double f = 1.0;
   Image work;
   const int longSide = std::max(image.width(), image.height());
@@ -527,18 +485,14 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
     work = image;
   }
 
-  // Step 1: grayscale. Skin chrominance only makes sense for genuinely coloured images. A
-  // grayscale image stored as 24/32-bit (R==G==B) has no chroma, so every window would be
-  // rejected.
+  // A grayscale image stored as 24/32-bit (R==G==B) has no chroma.
   Image workGray = (work.channels() == 1) ? work : toGrayscale(work);
   const bool useSkinFilter =
       config_.enableSkinFilter && work.channels() >= 3 && !isEffectivelyGrayscale(work);
   const int minFace = std::max(1, static_cast<int>(std::floor(config_.minimumFaceSize * f)));
   const int maxFace = std::max(minFace, static_cast<int>(std::ceil(config_.maximumFaceSize * f)));
 
-  // Step 2: scan every view (upright + rotated copies) with the upright pipeline.
-  // Rotated views are only safe with the two-class verifier (they add extra hypotheses, and
-  // stage 1 alone cannot tell which of them are faces), so without it only 0 degrees is used.
+  // Rotated views are only safe with the two-class verifier.
   const bool twoClass = twoClassActive();
   std::vector<double> angles;
   angles.push_back(0.0);
@@ -577,7 +531,6 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
     }
   }
 
-  
   auto verify = [&](std::vector<ViewCandidate> &cands, double threshold) {
     std::vector<ViewCandidate> kept;
     for (auto &c : cands) {
@@ -597,10 +550,7 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
     verify(upright, config_.llrAcceptThreshold);
     verify(rotated, config_.llrAcceptThresholdRotated);
 
-    // Step 4: rotated views are a FALLBACK for tilted faces. A rotated-view detection is kept
-    // only where the upright view found nothing: it may not overlap an upright detection, and
-    // its centre may not fall inside one (expanded by 35%, the same margin the weak-cluster
-    // rescue uses) — otherwise it is a second look at an already-found face or one of its parts.
+    // Rotated views are kept only where the upright view found nothing.
     std::vector<ViewCandidate> extra;
     for (auto &r : rotated) {
       const int rx = r.det.box.x + r.det.box.width / 2;
@@ -615,9 +565,6 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
         if (r.det.box.intersectionOverUnion(ub) > 0.10 || r.det.box.contains(ux, uy) ||
             (rx >= ub.x - mx && rx < ub.right() + mx && ry >= ub.y - my && ry < ub.bottom() + my)) {
           clash = true;
-          // Same face, but clearly better explained as TILTED (the rotated view, where it is
-          // upright, gives a much higher face/non-face ratio): keep the rotated version, so the
-          // roll angle is known and the expression crop can be made upright.
           if (r.det.box.intersectionOverUnion(ub) > 0.30 &&
               r.det.verifierScore >= u.det.verifierScore + config_.rollPreferenceMargin) {
             u = r;
@@ -635,14 +582,12 @@ std::vector<DetectionResult> FaceDetector::detectFaces(const Image &image) {
   results.reserve(upright.size());
   for (auto &c : upright) results.push_back(c.det);
 
-  // Fragment suppression once more on the final face-shaped boxes (a neck or chin response
-  // below a face now falls inside that face's zone).
   if (config_.enableFragmentSuppression) {
     results = NonMaximumSuppression::dropFaceFragments(
         std::move(results), config_.fragmentMaxAreaRatio, config_.fragmentVerticalMargin);
   }
 
-  // Step 6: back to original-image coordinates.
+  // back to original-image coordinates
   for (auto &d : results) {
     if (f != 1.0) {
       const double cx = (d.box.x + 0.5 * d.box.width) / f;
@@ -767,9 +712,6 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
     return;
   }
 
-  // Group the pool into IoU-connected clusters (same grouping rule as
-  // NonMaximumSuppression::clusterSuppress), remembering which pyramid levels
-  // each cluster spans.
   std::sort(weakPool.begin(), weakPool.end(),
             [](const DetectionResult &a, const DetectionResult &b) {
               return a.confidence > b.confidence;
@@ -801,7 +743,6 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
     target->levels.insert(cand.pyramidLevel);
   }
 
-  // Strongest peak first, so the most convincing weak cluster claims its area.
   std::sort(clusters.begin(), clusters.end(),
             [](const Cluster &a, const Cluster &b) {
               return a.members.front().confidence > b.members.front().confidence;
@@ -810,21 +751,11 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
   for (const auto &cl : clusters) {
     const double peak = cl.members.front().confidence;
 
-    // Strong clusters belong to the main path (and were already judged there).
     if (peak >= config_.similarityThreshold) {
       continue;
     }
 
-    // Multi-scale persistence: many windows over many pyramid levels.
-    //
-    // config_.weakMinLevels/weakMinMembers are tuned for faces near the window's
-    // native scale, where dozens of pyramid levels remain to accumulate evidence
-    // in. A face that fills most of the frame is only ever matched near the
-    // *tail* of the pyramid (the downsampled image shrinks below windowWidth x
-    // windowHeight and the pyramid terminates soon after), so only a handful of
-    // levels geometrically exist for it to persist across. Requiring the same
-    // fixed absolute counts there silently discards every genuine large/close-up
-    // face. Scale the requirement down by how many levels are actually left from
+    // Scale the requirement down by how many levels are actually left from
     // where the cluster starts.
     const int minLevelInCluster = *cl.levels.begin();
     const int levelsAvailable =
@@ -840,7 +771,6 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
       continue;
     }
 
-    // Confidence-weighted fusion of the member boxes.
     double totalW = 0.0, fx = 0.0, fy = 0.0, fw = 0.0, fh = 0.0;
     for (const auto &m : cl.members) {
       const double w = std::max(0.01, m.confidence);
@@ -859,16 +789,12 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
       continue;
     }
 
-    // A weak face must show a complete anthropometric eye pair (full score).
     const double eyeM = verifyEyePair(gray, fused);
     if (eyeM < 1.0 - 1e-9) {
       continue;
     }
 
-    // A weak face must also be a plausible REAL face: its fused box must lie within the
-    // distance that 95% of held-out FER2013 faces satisfy. The eye-pair test alone accepts
-    // almost any textured patch (foliage, stone), so without this a persistent texture
-    // cluster could be "rescued" as a face.
+    // Must lie within the distance that 95% of held-out FER2013 faces satisfy.
     if (verifier_.isValid() && config_.enableFaceSpaceVerification &&
         config_.enableTwoClassVerification) {
       if (verifier_.logLikelihoodRatio(gray, fused.x, fused.y, fused.width, fused.height) <
@@ -882,23 +808,7 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
       continue;
     }
 
-    // Do not duplicate, split or nest inside a detection that already exists.
-    // A smaller weak cluster centred within the (margin-expanded) footprint of a
-    // larger accepted face is a sub-feature of that face (chin, beard, neck,
-    // hair), not a second person.
-    //
-    // The reverse geometry also happens: a much *smaller* box the strong path
-    // already accepted can itself turn out to be a sub-feature (chin, ear,
-    // a patch of background) of the true face that this weak, eye-verified
-    // cluster represents. Two genuine faces are never nested one inside the
-    // other, so an accepted box whose center falls inside a fused cluster
-    // many times its area is superseded (replaced) rather than treated as a
-    // blocking clash. This mirrors the *existing* standard just above for the
-    // opposite case (smaller weak cluster inside a bigger accepted face):
-    // center-containment, not a strict overlap-area fraction — confidence-
-    // weighted fusion pulls the box toward the strongest-scoring sub-region
-    // (eyes/nose), so a genuine face's fused box can legitimately fall a bit
-    // short of the chin/hairline without invalidating the match.
+    // Two genuine faces are never nested one inside the other.
     const int cx = fused.x + fused.width / 2;
     const int cy = fused.y + fused.height / 2;
     bool clashes = false;
@@ -934,7 +844,7 @@ void FaceDetector::rescueWeakFaces(const Image &gray,
     if (clashes) {
       continue;
     }
-    // Remove superseded fragments highest-index-first so earlier indices stay valid.
+    // highest-index-first so earlier indices stay valid
     for (auto it = superseded.rbegin(); it != superseded.rend(); ++it) {
       accepted.erase(accepted.begin() + static_cast<long>(*it));
     }

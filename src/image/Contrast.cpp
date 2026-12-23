@@ -6,38 +6,6 @@
 
 namespace fer {
 
-/**
- * ============================================================================
- * Mathematical and Algorithmic Documentation: Contrast Stretching
- * ============================================================================
- *
- * Contrast stretching (normalization) expands the dynamic range of pixel
- * intensities to span the full available range [0, 255].
- *
- * For specified thresholds [low, high]:
- *   - Any pixel intensity at or below 'low' is clamped to 0 (pure black).
- *   - Any pixel intensity at or above 'high' is clamped to 255 (pure white).
- *   - Any intermediate intensity 'v' is linearly scaled:
- *
- *               v - low
- *       v_out = -------- * 255
- *              high - low
- *
- * Implementation Optimization:
- * Since input pixel values are discrete 8-bit unsigned integers in [0, 255],
- * we compute a 256-element Lookup Table (LUT) once. This eliminates floating-point
- * divisions inside the nested pixel iteration loops, executing in O(W * H) with
- * single-cycle array lookups.
- *
- * Edge Case Handling:
- *   1. low > high:
- *      Illogical parameterization. Throws std::invalid_argument.
- *   2. low == high:
- *      Degenerate thresholding. Pixels strictly less than 'low' are mapped to 0,
- *      and pixels greater than or equal to 'high' are mapped to 255.
- * ============================================================================
- */
-
 Image contrastStretch(const Image& input, uint8_t low, uint8_t high) {
     if (!input.isValid()) {
         throw std::invalid_argument("contrastStretch: Input image is empty or invalid.");
@@ -48,11 +16,9 @@ Image contrastStretch(const Image& input, uint8_t low, uint8_t high) {
                                      ") cannot exceed upper bound (" + std::to_string(high) + ").");
     }
 
-    // Build 256-entry Lookup Table
     std::array<uint8_t, 256> lut;
 
     if (low == high) {
-        // Degenerate step function
         for (int v = 0; v < 256; ++v) {
             lut[v] = (v < low) ? 0 : 255;
         }
@@ -71,7 +37,6 @@ Image contrastStretch(const Image& input, uint8_t low, uint8_t high) {
         }
     }
 
-    // Apply LUT across the image
     int width = input.width();
     int height = input.height();
     int channels = input.channels();
@@ -104,7 +69,6 @@ Image autoContrastStretch(const Image& input) {
         if (data[i] > maxVal) maxVal = data[i];
     }
 
-    // If constant image, stretching is not possible
     if (minVal == maxVal) {
         return input;
     }
@@ -117,7 +81,6 @@ Image percentileContrastStretch(const Image& input, double lowPct, double highPc
         throw std::invalid_argument("percentileContrastStretch: Input image is empty or invalid.");
     }
 
-    // Handle degenerate / invalid percentile ranges gracefully
     if (lowPct >= highPct || lowPct < 0.0 || highPct > 100.0) {
         return input;
     }
@@ -129,7 +92,6 @@ Image percentileContrastStretch(const Image& input, double lowPct, double highPc
 
     const uint8_t* data = input.data();
 
-    // Compute 256-bin histogram
     std::array<size_t, 256> hist = {0};
     uint8_t minVal = 255;
     uint8_t maxVal = 0;
@@ -140,7 +102,6 @@ Image percentileContrastStretch(const Image& input, double lowPct, double highPc
         if (val > maxVal) maxVal = val;
     }
 
-    // Handle constant image
     if (minVal == maxVal) {
         return input;
     }
@@ -173,4 +134,3 @@ Image percentileContrastStretch(const Image& input, double lowPct, double highPc
 }
 
 } // namespace fer
-

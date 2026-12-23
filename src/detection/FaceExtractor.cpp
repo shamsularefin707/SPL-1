@@ -31,7 +31,6 @@ Image extractNormalizedFace(const Image& source, const BoundingBox& box, double 
         return Image(FER_TARGET_WIDTH, FER_TARGET_HEIGHT, 1, 0);
     }
 
-    // Crop sub-image from source
     Image cropped(cropW, cropH, source.channels());
     for (int y = 0; y < cropH; ++y) {
         for (int x = 0; x < cropW; ++x) {
@@ -41,7 +40,6 @@ Image extractNormalizedFace(const Image& source, const BoundingBox& box, double 
         }
     }
 
-    // Pipeline: Grayscale -> Resize (132x132) -> Percentile Contrast Stretch -> Equalize Histogram
     return preprocessForFER(cropped);
 }
 
@@ -52,10 +50,9 @@ Image cropUprightFace(const Image& source, const DetectionResult& det, double ma
     const double m = std::max(0.0, margin);
     const double faceW = (det.faceWidth > 0) ? det.faceWidth : det.box.width;
     const double side = faceW * (1.0 + 2.0 * m);
-    const double cx = det.faceCenterX();   // v4: unclamped centre
+    const double cx = det.faceCenterX();   // unclamped centre
     const double cy = det.faceCenterY();
     const int out = std::max(1, static_cast<int>(std::lround(side)));
-    // Samples the square aligned with the face (roll 0 -> an ordinary axis-aligned crop).
     return sampleRotatedRect(source, cx - 0.5, cy - 0.5, side, side, det.rollDegrees, out, out);
 }
 
