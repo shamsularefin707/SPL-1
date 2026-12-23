@@ -25,7 +25,7 @@ The root also contains the project proposal, proposal form and reference paper.
 - Image preprocessing is integrated into the demo and has eight test suites.
 - Face detection source includes multi-scale template matching, candidate filtering, non-maximum suppression and eigenspace verification.
 - Matrix and PCA implementations are present. Expression classification is not integrated into the demo.
-- The supplied Makefile builds the image-processing demo and tests only. Detection and PCA sources are not linked into those targets. Training datasets, trained model binaries and standalone training/evaluation executables are not included in this snapshot.
+- The Makefile builds the image-processing demo and tests only. Detection and PCA sources are not linked into those targets. Training datasets, trained model binaries and standalone training/evaluation executables are not included in this snapshot.
 
 ## Build and run
 
@@ -49,7 +49,9 @@ Use `make clean` to remove generated files. On Windows with MinGW, use `mingw32-
 
 ## Reference
 
-The research paper used for the project is included as `FER_Tawhid_Sir.pdf`.
+N. A. Tawhid, N. U. Laskar and H. Ali, "A Vision-based Facial Expression
+Recognition and Adaptation System from Video Stream", International Journal
+of Machine Learning and Computing, Vol. 2, No. 5, October 2012.
 
 ## Author
 
